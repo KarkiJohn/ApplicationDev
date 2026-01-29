@@ -1,0 +1,22 @@
+@page "/"
+@namespace personal_Journel.Pages
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Personal Journal</title>
+    <base href="~/" />
+    <link href="css/site.css" rel="stylesheet" />
+    <script src="js/theme.js"></script>
+    <script src="js/download.js"></script>
+</head>
+<body>
+    <app>
+        <component type="typeof(App)" render-mode="ServerPrerendered" />
+    </app>
+
+    <script src="_framework/blazor.server.js"></script>
+</body>
+</html>

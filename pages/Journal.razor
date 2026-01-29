@@ -1,0 +1,49 @@
+@page "/journal"
+@inject HttpClient Http
+
+<h2>Recent Entries</h2>
+
+@foreach (var e in entries)
+{
+    <div class="entry">
+        <h3>@e.Title (@e.Date.ToShortDateString())</h3>
+        <p>@e.Content</p>
+
+        @if (e.Date == DateTime.Today)
+        {
+            <button @onclick="() => Edit(e)">Edit</button>
+        }
+        else
+        {
+            <button class="danger" @onclick="() => Delete(e.Id)">Delete</button>
+        }
+    </div>
+}
+
+@code {
+    List<JournalEntry> entries = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        entries = await Http.GetFromJsonAsync<List<JournalEntry>>("api/journal/recent");
+    }
+
+    async Task Delete(int id)
+    {
+        await Http.DeleteAsync($"api/journal/{id}");
+        entries.RemoveAll(e => e.Id == id);
+    }
+
+    void Edit(JournalEntry e)
+    {
+        // open modal (already implemented by you)
+    }
+
+    class JournalEntry
+    {
+        public int Id { get; set; }
+        public string Title { get; set; }
+        public string Content { get; set; }
+        public DateTime Date { get; set; }
+    }
+}

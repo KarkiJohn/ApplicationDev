@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Calendar | Personal Journal</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: "Segoe UI", sans-serif;
+  background: #f5f7fb;
+}
+
+/* PAGE */
+.page {
+  max-width: 1200px;
+  margin: 30px auto;
+  padding: 0 20px;
+}
+
+.back {
+  color: #64748b;
+  text-decoration: none;
+  font-size: 14px;
+  display: inline-block;
+  margin-bottom: 15px;
+}
+
+h1 {
+  font-size: 2.5rem;
+  margin-bottom: 40px;
+  background: linear-gradient(45deg, #FF9966, #FF5E62);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* GRID */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 40px;
+}
+
+/* CARD */
+.card {
+  background: white;
+  border-radius: 25px;
+  padding: 30px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.06);
+}
+
+/* CALENDAR */
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  margin-bottom: 15px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+}
+
+.day-name {
+  text-align: center;
+  font-size: 12px;
+  color: #888;
+}
+
+.day {
+  height: 55px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.day:hover {
+  background: #f1f5f9;
+}
+
+.selected {
+  background: linear-gradient(180deg, #22d3ee, #34d399);
+  color: white;
+}
+
+.has-entry {
+  background: #e0f2fe;
+  font-size: 1.1rem;
+}
+
+/* ENTRY VIEW */
+.entry-title {
+  font-size: 1.8rem;
+  margin-bottom: 10px;
+}
+
+.badge {
+  display: inline-block;
+  background: #e0f7fa;
+  color: #006064;
+  padding: 5px 12px;
+  border-radius: 15px;
+  font-size: 0.9rem;
+  margin-right: 8px;
+}
+
+.no-entry {
+  color: #64748b;
+  margin-top: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+<div id="navbar"></div>
+
+<div class="page">
+
+  <a class="back" href="journal.html">← Back to Dashboard</a>
+
+  <h1>Calendar History 📅</h1>
+
+  <div class="grid">
+
+    <!-- CALENDAR -->
+    <div class="card">
+      <div class="calendar-header">
+        <span>January 2026</span>
+      </div>
+
+      <div class="calendar-grid">
+        <div class="day-name">Mon</div>
+        <div class="day-name">Tue</div>
+        <div class="day-name">Wed</div>
+        <div class="day-name">Thu</div>
+        <div class="day-name">Fri</div>
+        <div class="day-name">Sat</div>
+        <div class="day-name">Sun</div>
+      </div>
+
+      <div class="calendar-grid" id="calendarDays"></div>
+    </div>
+
+    <!-- ENTRY VIEW -->
+    <div class="card" id="entryView">
+      <div class="entry-title">Select a date</div>
+      <p class="no-entry">
+        Select another date or write a new entry from the dashboard.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* LOAD NAVBAR */
+fetch("navbar.html")
+  .then(res => res.text())
+  .then(html => document.getElementById("navbar").innerHTML = html);
+
+let entries = [];
+let selectedEl = null;
+
+/* FETCH ALL ENTRIES (same as React useEffect) */
+async function loadEntries() {
+  const res = await fetch("/api/journal");
+  entries = await res.json();
+  renderCalendar();
+}
+
+/* FIND ENTRY FOR DATE */
+function getEntryForDate(date) {
+  return entries.find(e => {
+    const d = new Date(e.createdAt);
+    return d.getDate() === date.getDate() &&
+           d.getMonth() === date.getMonth() &&
+           d.getFullYear() === date.getFullYear();
+  });
+}
+
+/* RENDER CALENDAR */
+function renderCalendar() {
+  const daysEl = document.getElementById("calendarDays");
+  daysEl.innerHTML = "";
+
+  const year = 2026;
+  const month = 0; // January
+  const firstDay = new Date(year, month, 1).getDay() || 7;
+  const totalDays = new Date(year, month + 1, 0).getDate();
+
+  for (let i = 1; i < firstDay; i++) {
+    daysEl.appendChild(document.createElement("div"));
+  }
+
+  for (let day = 1; day <= totalDays; day++) {
+    const date = new Date(year, month, day);
+    const entry = getEntryForDate(date);
+
+    const div = document.createElement("div");
+    div.className = "day";
+    div.innerHTML = entry
+      ? (entry.primaryMood?.emoji || "📝")
+      : day;
+
+    if (entry) div.classList.add("has-entry");
+
+    div.onclick = () => selectDate(div, date, entry);
+    daysEl.appendChild(div);
+  }
+}
+
+/* SELECT DATE */
+function selectDate(el, date, entry) {
+  if (selectedEl) selectedEl.classList.remove("selected");
+  el.classList.add("selected");
+  selectedEl = el;
+
+  const view = document.getElementById("entryView");
+
+  if (!entry) {
+    view.innerHTML = `
+      <h3>${date.toDateString()}</h3>
+      <p class="no-entry">No entry for this day.</p>
+      <p class="no-entry">Select another date or write a new entry from the dashboard.</p>
+    `;
+    return;
+  }
+
+  view.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="entry-title">${entry.title}</div>
+      <div style="font-size:3rem">${entry.primaryMood?.emoji || "😊"}</div>
+    </div>
+
+    <div style="margin:15px 0">
+      <span class="badge">${new Date(entry.createdAt).toDateString()}</span>
+      <span class="badge">${entry.category}</span>
+    </div>
+
+    <div style="line-height:1.8;font-size:1.1rem">
+      ${stripHtml(entry.content)}
+    </div>
+  `;
+}
+
+/* STRIP HTML (same as React helper) */
+function stripHtml(html) {
+  const div = document.createElement("div");
+  div.innerHTML = html || "";
+  return div.textContent || div.innerText || "";
+}
+
+loadEntries();
+</script>
+
+</body>
+</html>

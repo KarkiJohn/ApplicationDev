@@ -1,0 +1,1376 @@
+@page "/dashboard"
+@inject JournalDbContext Db
+@inject IJSRuntime JS
+
+<div class="dashboard">
+    <header class="header">
+        <div class="header-content">
+            <h1 class="title">
+                <span class="title-icon">✦</span>
+                Daily Reflections
+            </h1>
+            <div class="header-actions">
+                <button class="btn btn-primary" @onclick="OpenEditor">
+                    <span class="btn-icon">✍️</span>
+                    New Entry
+                </button>
+                <button class="btn btn-ghost" onclick="window.print()">
+                    <span class="btn-icon">📄</span>
+                    Export
+                </button>
+                <button class="theme-toggle" @onclick="ToggleTheme">
+                    @(isDark ? "🌙" : "☀️")
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-value">@entries.Count</div>
+            <div class="stat-label">Total Entries</div>
+            <div class="stat-decoration"></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">@streak</div>
+            <div class="stat-label">Day Streak</div>
+            <div class="stat-decoration"></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">@mostMoodEmoji @mostMood</div>
+            <div class="stat-label">Top Mood</div>
+            <div class="stat-decoration"></div>
+        </div>
+    </div>
+
+    <section class="entries-section">
+        <h2 class="section-title">Recent Reflections</h2>
+        
+        @if (!entries.Any())
+        {
+            <div class="empty-state">
+                <div class="empty-icon">📝</div>
+                <p>No entries yet. Start your journey!</p>
+            </div>
+        }
+        else
+        {
+            <div class="entries-list">
+                @foreach (var e in entries.OrderByDescending(e => e.CreatedAt))
+                {
+                    <article class="entry-card" @key="e.Id">
+                        <div class="entry-header">
+                            <h3 class="entry-title">@e.Title</h3>
+                            @if (e.PrimaryMood != null)
+                            {
+                                <span class="entry-mood mood-@e.PrimaryMood.Category.ToLower()">
+                                    @e.PrimaryMood.Emoji @e.PrimaryMood.Name
+                                </span>
+                            }
+                        </div>
+                        <div class="entry-content">
+                            @((MarkupString)FormatContent(e.Content.Length > 150 ? e.Content.Substring(0, 150) + "..." : e.Content))
+                        </div>
+                        <div class="entry-footer">
+                            <div class="entry-meta">
+                                <time class="entry-date">@e.CreatedAt.ToString("MMM dd, yyyy • hh:mm tt")</time>
+                                @if (e.Tags != null && e.Tags.Any())
+                                {
+                                    <div class="entry-tags">
+                                        @foreach (var tag in e.Tags.Take(3))
+                                        {
+                                            <span class="entry-tag">#@tag.Name</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <div class="entry-actions">
+                                @if (e.CreatedAt.Date == DateTime.Today)
+                                {
+                                    <button class="action-btn edit-btn" @onclick="() => Edit(e)" title="Edit entry">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                        </svg>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button class="action-btn edit-btn disabled" disabled title="Only today's entries can be edited">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                        </svg>
+                                    </button>
+                                }
+                                <button class="action-btn delete-btn" @onclick="() => Delete(e.Id)" title="Delete entry">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M3 6h18"></path>
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+                                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@if (showEditor)
+{
+    <div class="modal-overlay" @onclick="CloseEditor">
+        <div class="modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h2 class="modal-title">@(current.Id == 0 ? "New Entry" : "Edit Entry")</h2>
+                <button class="modal-close" @onclick="CloseEditor">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Title *</label>
+                    <input type="text" class="form-input" placeholder="What's on your mind?" @bind="current.Title" />
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Mood *</label>
+                        <select class="form-select" @bind="currentMoodId">
+                            <option value="0">Select mood</option>
+                            @foreach (var mood in allMoods.OrderBy(m => m.Category))
+                            {
+                                <option value="@mood.Id">@mood.Emoji @mood.Name (@mood.Category)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Tags</label>
+                        <input type="text" class="form-input" placeholder="work, health, personal" @bind="tagsInput" />
+                        <small class="form-hint">Separate with commas</small>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Your thoughts *</label>
+                    <div class="editor-toolbar">
+    <button type="button" class="toolbar-btn" @onclick='() => FormatText("bold")' title="Bold (Ctrl+B)">
+        <strong>B</strong>
+    </button>
+    <button type="button" class="toolbar-btn" @onclick='() => FormatText("italic")' title="Italic (Ctrl+I)">
+        <em>I</em>
+    </button>
+    <button type="button" class="toolbar-btn" @onclick='() => FormatText("underline")' title="Underline (Ctrl+U)">
+        <u>U</u>
+    </button>
+    <button type="button" class="toolbar-btn" @onclick='() => FormatText("strikethrough")' title="Strikethrough">
+        <s>S</s>
+    </button>
+    <span class="toolbar-divider"></span>
+    <button type="button" class="toolbar-btn" @onclick='() => FormatText("code")' title="Code">
+        <code>&lt;/&gt;</code>
+    </button>
+    <button type="button" class="toolbar-btn" @onclick='() => FormatText("quote")' title="Quote">
+        <span>"</span>
+    </button>
+</div>
+                    <textarea @ref="contentTextarea" class="form-textarea" rows="10" placeholder="Write your reflections..." @bind="current.Content"></textarea>
+                    <small class="form-hint">Use **bold**, *italic*, __underline__, ~~strikethrough~~, `code`, > quote</small>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-ghost" @onclick="CloseEditor">Cancel</button>
+                <button class="btn btn-primary" @onclick="Save" disabled="@isSaving">
+                    @if (isSaving)
+                    {
+                        <span>Saving...</span>
+                    }
+                    else
+                    {
+                        <span>@(current.Id == 0 ? "Create Entry" : "Update Entry")</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Toast Notifications -->
+<div class="toast-container">
+    @foreach (var toast in toasts)
+    {
+        <div class="toast toast-@toast.Type" @key="toast.Id">
+            <div class="toast-icon">
+                @if (toast.Type == "success")
+                {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                }
+                else if (toast.Type == "error")
+                {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="15" y1="9" x2="9" y2="15"></line>
+                        <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                }
+                else
+                {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                }
+            </div>
+            <div class="toast-content">
+                <div class="toast-title">@toast.Title</div>
+                <div class="toast-message">@toast.Message</div>
+            </div>
+            <button class="toast-close" @onclick="() => RemoveToast(toast.Id)">×</button>
+        </div>
+    }
+</div>
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;700&display=swap');
+
+    :root {
+        --bg-primary: #fafaf9;
+        --bg-secondary: #ffffff;
+        --bg-tertiary: #f5f5f4;
+        --text-primary: #1c1917;
+        --text-secondary: #57534e;
+        --text-tertiary: #78716c;
+        --border-color: #e7e5e4;
+        --accent-primary: #064e3b;
+        --accent-hover: #047857;
+        --accent-light: #d1fae5;
+        --success: #059669;
+        --success-bg: #d1fae5;
+        --error: #dc2626;
+        --error-bg: #fee2e2;
+        --warning: #d97706;
+        --warning-bg: #fef3c7;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+        --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-lg: 16px;
+        --radius-xl: 24px;
+    }
+
+    [data-theme="dark"] {
+        --bg-primary: #0a0a0a;
+        --bg-secondary: #171717;
+        --bg-tertiary: #262626;
+        --text-primary: #fafafa;
+        --text-secondary: #d4d4d4;
+        --text-tertiary: #a3a3a3;
+        --border-color: #404040;
+        --accent-primary: #10b981;
+        --accent-hover: #34d399;
+        --accent-light: #064e3b;
+        --success: #10b981;
+        --success-bg: #064e3b;
+        --error: #ef4444;
+        --error-bg: #7f1d1d;
+        --warning: #f59e0b;
+        --warning-bg: #78350f;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        line-height: 1.6;
+        transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .dashboard {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem 1.5rem;
+        animation: fadeIn 0.6s ease;
+    }
+
+    @@keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .header {
+        margin-bottom: 3rem;
+        animation: slideDown 0.6s ease;
+    }
+
+    @@keyframes slideDown {
+        from { opacity: 0; transform: translateY(-20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+    }
+
+    .title {
+        font-family: 'Playfair Display', Georgia, serif;
+        font-size: 3rem;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        background: linear-gradient(135deg, var(--accent-primary), var(--accent-hover));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .title-icon {
+        font-size: 2.5rem;
+        animation: rotate 3s ease-in-out infinite;
+    }
+
+    @@keyframes rotate {
+        0%, 100% { transform: rotate(0deg); }
+        50% { transform: rotate(180deg); }
+    }
+
+    .header-actions {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+    }
+
+    .btn {
+        padding: 0.75rem 1.5rem;
+        border-radius: var(--radius-md);
+        border: none;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: all 0.2s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .btn-primary {
+        background: var(--accent-primary);
+        color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    .btn-ghost {
+        background: transparent;
+        color: var(--text-secondary);
+        border: 1px solid var(--border-color);
+    }
+
+    .btn-ghost:hover {
+        background: var(--bg-tertiary);
+        color: var(--text-primary);
+    }
+
+    .btn-icon {
+        font-size: 1.1rem;
+    }
+
+    .theme-toggle {
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        border-radius: 50%;
+        border: 2px solid var(--border-color);
+        background: var(--bg-secondary);
+        font-size: 1.5rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s ease;
+    }
+
+    .theme-toggle:hover {
+        transform: rotate(180deg) scale(1.1);
+        border-color: var(--accent-primary);
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 3rem;
+        animation: fadeIn 0.6s ease 0.2s backwards;
+    }
+
+    .stat-card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        padding: 2rem;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.3s ease;
+    }
+
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 4px;
+        background: linear-gradient(90deg, var(--accent-primary), var(--accent-hover));
+        transform: scaleX(0);
+        transition: transform 0.3s ease;
+    }
+
+    .stat-card:hover::before {
+        transform: scaleX(1);
+    }
+
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-lg);
+        border-color: var(--accent-light);
+    }
+
+    .stat-value {
+        font-family: 'Playfair Display', serif;
+        font-size: 2.5rem;
+        font-weight: 900;
+        color: var(--accent-primary);
+        line-height: 1;
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-label {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .stat-decoration {
+        position: absolute;
+        bottom: -20px;
+        right: -20px;
+        width: 100px;
+        height: 100px;
+        background: var(--accent-light);
+        border-radius: 50%;
+        opacity: 0.3;
+    }
+
+    .entries-section {
+        animation: fadeIn 0.6s ease 0.4s backwards;
+    }
+
+    .section-title {
+        font-family: 'Playfair Display', serif;
+        font-size: 2rem;
+        font-weight: 700;
+        margin-bottom: 1.5rem;
+        color: var(--text-primary);
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        background: var(--bg-secondary);
+        border: 2px dashed var(--border-color);
+        border-radius: var(--radius-lg);
+    }
+
+    .empty-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+    }
+
+    .entries-list {
+        display: grid;
+        gap: 1.5rem;
+    }
+
+    .entry-card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        padding: 1.5rem;
+        transition: all 0.3s ease;
+        animation: slideUp 0.4s ease backwards;
+    }
+
+    .entry-card:nth-child(1) { animation-delay: 0s; }
+    .entry-card:nth-child(2) { animation-delay: 0.1s; }
+    .entry-card:nth-child(3) { animation-delay: 0.2s; }
+    .entry-card:nth-child(4) { animation-delay: 0.3s; }
+
+    @@keyframes slideUp {
+        from { opacity: 0; transform: translateY(30px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .entry-card:hover {
+        box-shadow: var(--shadow-lg);
+        border-color: var(--accent-light);
+        transform: translateY(-2px);
+    }
+
+    .entry-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .entry-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        flex: 1;
+    }
+
+    .entry-mood {
+        padding: 0.375rem 0.875rem;
+        border-radius: var(--radius-sm);
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .mood-positive { background: #d1fae5; color: #065f46; }
+    .mood-neutral { background: #e5e7eb; color: #374151; }
+    .mood-negative { background: #fee2e2; color: #991b1b; }
+
+    [data-theme="dark"] .mood-positive { background: #064e3b; color: #d1fae5; }
+    [data-theme="dark"] .mood-neutral { background: #374151; color: #e5e7eb; }
+    [data-theme="dark"] .mood-negative { background: #7f1d1d; color: #fee2e2; }
+
+    .entry-content {
+        color: var(--text-secondary);
+        line-height: 1.7;
+        margin-bottom: 1rem;
+    }
+
+    .entry-content strong {
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .entry-content em {
+        font-style: italic;
+    }
+
+    .entry-content u {
+        text-decoration: underline;
+    }
+
+    .entry-content del {
+        text-decoration: line-through;
+        opacity: 0.7;
+    }
+
+    .entry-content code {
+        background: var(--bg-tertiary);
+        padding: 0.2rem 0.4rem;
+        border-radius: 4px;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9em;
+    }
+
+    .entry-content blockquote {
+        border-left: 3px solid var(--accent-primary);
+        padding-left: 1rem;
+        margin: 0.5rem 0;
+        font-style: italic;
+        color: var(--text-tertiary);
+    }
+
+    .entry-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .entry-meta {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .entry-date {
+        font-size: 0.875rem;
+        color: var(--text-tertiary);
+    }
+
+    .entry-tags {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .entry-tag {
+        padding: 0.25rem 0.625rem;
+        background: var(--bg-tertiary);
+        border-radius: var(--radius-sm);
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--accent-primary);
+    }
+
+    .entry-actions {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .action-btn {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        background: var(--bg-secondary);
+        color: var(--text-secondary);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+        transform: scale(1.1);
+        border-color: var(--accent-primary);
+        color: var(--accent-primary);
+    }
+
+    .action-btn.disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    .delete-btn:hover {
+        border-color: var(--error);
+        color: var(--error);
+        background: rgba(220, 38, 38, 0.05);
+    }
+
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        z-index: 1000;
+        animation: fadeIn 0.2s ease;
+    }
+
+    .modal {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-xl);
+        width: 100%;
+        max-width: 700px;
+        max-height: 90vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: var(--shadow-xl);
+        animation: slideUp 0.3s ease;
+    }
+
+    .modal-header {
+        padding: 1.5rem;
+        border-bottom: 1px solid var(--border-color);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .modal-title {
+        font-family: 'Playfair Display', serif;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .modal-close {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border: none;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+    }
+
+    .modal-close:hover {
+        background: var(--bg-tertiary);
+        color: var(--text-primary);
+        transform: rotate(90deg);
+    }
+
+    .modal-body {
+        padding: 1.5rem;
+        overflow-y: auto;
+    }
+
+    .form-group {
+        margin-bottom: 1.25rem;
+    }
+
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+
+    .form-label {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 0.5rem;
+    }
+
+    .form-hint {
+        display: block;
+        font-size: 0.75rem;
+        color: var(--text-tertiary);
+        margin-top: 0.25rem;
+    }
+
+    .form-input,
+    .form-select,
+    .form-textarea {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        font-family: 'DM Sans', sans-serif;
+        font-size: 1rem;
+        transition: all 0.2s ease;
+    }
+
+    .form-input:focus,
+    .form-select:focus,
+    .form-textarea:focus {
+        outline: none;
+        border-color: var(--accent-primary);
+        box-shadow: 0 0 0 3px var(--accent-light);
+    }
+
+    .form-textarea {
+        resize: vertical;
+        min-height: 150px;
+        line-height: 1.6;
+        font-family: 'DM Sans', monospace;
+    }
+
+    .editor-toolbar {
+        display: flex;
+        gap: 0.25rem;
+        padding: 0.5rem;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border-color);
+        border-bottom: none;
+        border-radius: var(--radius-md) var(--radius-md) 0 0;
+        flex-wrap: wrap;
+    }
+
+    .toolbar-btn {
+        padding: 0.5rem 0.75rem;
+        border: none;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-size: 0.875rem;
+        font-weight: 600;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 32px;
+    }
+
+    .toolbar-btn:hover {
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+    }
+
+    .toolbar-divider {
+        width: 1px;
+        background: var(--border-color);
+        margin: 0 0.25rem;
+    }
+
+    .editor-toolbar + .form-textarea {
+        border-radius: 0 0 var(--radius-md) var(--radius-md);
+    }
+
+    .modal-footer {
+        padding: 1.5rem;
+        border-top: 1px solid var(--border-color);
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.75rem;
+    }
+
+    .toast-container {
+        position: fixed;
+        top: 1rem;
+        right: 1rem;
+        z-index: 2000;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        max-width: 400px;
+    }
+
+    .toast {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        padding: 1rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        box-shadow: var(--shadow-lg);
+        animation: slideInRight 0.3s ease;
+    }
+
+    @@keyframes slideInRight {
+        from { 
+            opacity: 0;
+            transform: translateX(100%);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+
+    .toast-success {
+        border-left: 4px solid var(--success);
+    }
+
+    .toast-error {
+        border-left: 4px solid var(--error);
+    }
+
+    .toast-warning {
+        border-left: 4px solid var(--warning);
+    }
+
+    .toast-icon {
+        flex-shrink: 0;
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .toast-success .toast-icon {
+        color: var(--success);
+    }
+
+    .toast-error .toast-icon {
+        color: var(--error);
+    }
+
+    .toast-warning .toast-icon {
+        color: var(--warning);
+    }
+
+    .toast-content {
+        flex: 1;
+    }
+
+    .toast-title {
+        font-weight: 600;
+        font-size: 0.95rem;
+        color: var(--text-primary);
+        margin-bottom: 0.25rem;
+    }
+
+    .toast-message {
+        font-size: 0.875rem;
+        color: var(--text-secondary);
+    }
+
+    .toast-close {
+        flex-shrink: 0;
+        width: 24px;
+        height: 24px;
+        border: none;
+        background: transparent;
+        color: var(--text-tertiary);
+        font-size: 1.5rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+    }
+
+    .toast-close:hover {
+        color: var(--text-primary);
+    }
+
+    @@media (max-width: 768px) {
+        .dashboard {
+            padding: 1.5rem 1rem;
+        }
+
+        .header-content {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .title {
+            font-size: 2rem;
+        }
+
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .form-row {
+            grid-template-columns: 1fr;
+        }
+
+        .entry-footer {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.75rem;
+        }
+
+        .toast-container {
+            left: 1rem;
+            right: 1rem;
+            max-width: none;
+        }
+    }
+
+    @@media print {
+        .header-actions,
+        .entry-actions,
+        .theme-toggle,
+        .toast-container {
+            display: none !important;
+        }
+
+        .dashboard {
+            max-width: 100%;
+        }
+
+        .entry-card {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+    }
+</style>
+
+@code {
+    class Toast
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString();
+        public string Type { get; set; } = "success";
+        public string Title { get; set; } = "";
+        public string Message { get; set; } = "";
+    }
+
+    List<JournalEntry> entries = new();
+    List<Mood> allMoods = new();
+    List<Tag> allTags = new();
+    
+    JournalEntry current = new();
+    int currentMoodId = 0;
+    string tagsInput = "";
+    
+    List<Toast> toasts = new();
+    bool showEditor;
+    bool isSaving;
+    bool isDark = false;
+    bool hasRendered = false;
+    
+    int streak;
+    string mostMood = "-";
+    string mostMoodEmoji = "";
+
+    ElementReference contentTextarea;
+
+    protected override void OnInitialized()
+    {
+        allMoods = Db.Moods.OrderBy(m => m.Category).ThenBy(m => m.Name).ToList();
+        allTags = Db.Tags.ToList();
+        LoadEntries();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            hasRendered = true;
+            try
+            {
+                var theme = await JS.InvokeAsync<string>("themeManager.init");
+                isDark = theme == "dark";
+                StateHasChanged();
+            }
+            catch
+            {
+                isDark = false;
+            }
+        }
+    }
+
+    void LoadEntries()
+    {
+        entries = Db.JournalEntries
+            .Include(e => e.PrimaryMood)
+            .Include(e => e.Tags)
+            .OrderByDescending(e => e.CreatedAt)
+            .ToList();
+        CalculateStats();
+    }
+
+    async Task ToggleTheme()
+    {
+        if (!hasRendered) return;
+        try
+        {
+            var newTheme = await JS.InvokeAsync<string>("themeManager.toggle");
+            isDark = newTheme == "dark";
+        }
+        catch
+        {
+            isDark = !isDark;
+        }
+    }
+
+    void OpenEditor()
+    {
+        current = new JournalEntry { CreatedAt = DateTime.Now };
+        currentMoodId = 0;
+        tagsInput = "";
+        showEditor = true;
+    }
+
+    void Edit(JournalEntry e)
+    {
+        if (e.CreatedAt.Date != DateTime.Today)
+        {
+            ShowToast("warning", "Cannot Edit", "Only today's entries can be edited");
+            return;
+        }
+
+        current = new JournalEntry
+        {
+            Id = e.Id,
+            Title = e.Title,
+            Content = e.Content,
+            CreatedAt = e.CreatedAt,
+            PrimaryMoodId = e.PrimaryMoodId
+        };
+        currentMoodId = e.PrimaryMoodId ?? 0;
+        tagsInput = e.Tags != null ? string.Join(", ", e.Tags.Select(t => t.Name)) : "";
+        showEditor = true;
+    }
+
+    void CloseEditor()
+    {
+        showEditor = false;
+        current = new JournalEntry();
+        currentMoodId = 0;
+        tagsInput = "";
+    }
+
+    async Task FormatText(string format)
+{
+    try
+    {
+        var selection = await JS.InvokeAsync<string>("getSelection().toString");
+        if (string.IsNullOrEmpty(selection)) return;
+
+        var formatted = format switch
+        {
+            "bold" => "**" + selection + "**",
+            "italic" => "*" + selection + "*",
+            "underline" => "__" + selection + "__",
+            "strikethrough" => "~~" + selection + "~~",
+            "code" => "`" + selection + "`",
+            "quote" => "> " + selection,
+            _ => selection
+        };
+
+        current.Content = current.Content.Replace(selection, formatted);
+    }
+    catch
+    {
+        // Fallback if selection API not available
+    }
+}
+    async Task Save()
+{
+    if (string.IsNullOrWhiteSpace(current.Title))
+    {
+        ShowToast("warning", "Validation Error", "Title is required");
+        return;
+    }
+
+    if (currentMoodId == 0)
+    {
+        ShowToast("warning", "Validation Error", "Mood is required");
+        return;
+    }
+
+    if (string.IsNullOrWhiteSpace(current.Content))
+    {
+        ShowToast("warning", "Validation Error", "Content is required");
+        return;
+    }
+
+    isSaving = true;
+    StateHasChanged();
+
+    try
+    {
+        JournalEntry entryToSave;
+
+        if (current.Id > 0)
+        {
+            // UPDATE - Get the existing entry from database
+            entryToSave = Db.JournalEntries
+                .Include(e => e.Tags)
+                .FirstOrDefault(e => e.Id == current.Id);
+
+            if (entryToSave == null)
+            {
+                ShowToast("error", "Error", "Entry not found");
+                return;
+            }
+
+            // Update properties
+            entryToSave.Title = current.Title;
+            entryToSave.Content = current.Content;
+            entryToSave.PrimaryMoodId = currentMoodId;
+
+            // Clear existing tags
+            entryToSave.Tags?.Clear();
+        }
+        else
+        {
+            // CREATE - New entry
+            entryToSave = new JournalEntry
+            {
+                Title = current.Title,
+                Content = current.Content,
+                PrimaryMoodId = currentMoodId,
+                CreatedAt = DateTime.Now
+            };
+            Db.JournalEntries.Add(entryToSave);
+        }
+
+        // Process tags
+        if (!string.IsNullOrWhiteSpace(tagsInput))
+        {
+            var tagNames = tagsInput.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Trim())
+                .Where(t => !string.IsNullOrEmpty(t))
+                .Distinct()
+                .ToList();
+
+            if (entryToSave.Tags == null)
+            {
+                entryToSave.Tags = new List<Tag>();
+            }
+
+            foreach (var tagName in tagNames)
+            {
+                var existingTag = Db.Tags.FirstOrDefault(t => t.Name == tagName);
+                if (existingTag != null)
+                {
+                    entryToSave.Tags.Add(existingTag);
+                }
+                else
+                {
+                    var newTag = new Tag { Name = tagName };
+                    Db.Tags.Add(newTag);
+                    entryToSave.Tags.Add(newTag);
+                }
+            }
+        }
+
+        await Db.SaveChangesAsync();
+        LoadEntries();
+        showEditor = false;
+        current = new JournalEntry();
+        currentMoodId = 0;
+        tagsInput = "";
+
+        ShowToast("success", "Success!", entryToSave.Id > 0 ? "Entry updated successfully" : "Entry created successfully");
+    }
+    catch (Exception ex)
+    {
+        ShowToast("error", "Error", $"Failed to save entry: {ex.Message}");
+        Console.WriteLine($"Save error: {ex}");
+    }
+    finally
+    {
+        isSaving = false;
+        StateHasChanged();
+    }
+}
+    async Task Delete(int id)
+    {
+        try
+        {
+            var entry = Db.JournalEntries.Find(id);
+            if (entry != null)
+            {
+                Db.JournalEntries.Remove(entry);
+                await Db.SaveChangesAsync();
+                LoadEntries();
+                ShowToast("success", "Deleted", "Entry deleted successfully");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowToast("error", "Error", $"Failed to delete entry: {ex.Message}");
+        }
+    }
+
+    void CalculateStats()
+    {
+        var dates = entries.Select(e => e.CreatedAt.Date).Distinct().OrderByDescending(d => d).ToList();
+        
+        streak = 0;
+        for (int i = 0; i < dates.Count; i++)
+        {
+            if (dates[i] == DateTime.Today.AddDays(-i))
+                streak++;
+            else
+                break;
+        }
+
+        var topMood = entries
+            .Where(e => e.PrimaryMood != null)
+            .GroupBy(e => e.PrimaryMood)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
+
+        if (topMood != null)
+        {
+            mostMood = topMood.Key.Name;
+            mostMoodEmoji = topMood.Key.Emoji;
+        }
+    }
+
+    string FormatContent(string content)
+    {
+        if (string.IsNullOrEmpty(content)) return content;
+
+        // Bold
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
+        // Italic
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"\*(.+?)\*", "<em>$1</em>");
+        // Underline
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"__(.+?)__", "<u>$1</u>");
+        // Strikethrough
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"~~(.+?)~~", "<del>$1</del>");
+        // Code
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"`(.+?)`", "<code>$1</code>");
+        // Quote
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"^> (.+)$", "<blockquote>$1</blockquote>", System.Text.RegularExpressions.RegexOptions.Multiline);
+
+        return content;
+    }
+
+    void ShowToast(string type, string title, string message)
+    {
+        var toast = new Toast
+        {
+            Type = type,
+            Title = title,
+            Message = message
+        };
+        
+        toasts.Add(toast);
+        StateHasChanged();
+
+        Task.Delay(5000).ContinueWith(_ =>
+        {
+            InvokeAsync(() =>
+            {
+                RemoveToast(toast.Id);
+            });
+        });
+    }
+
+    void RemoveToast(string id)
+    {
+        var toast = toasts.FirstOrDefault(t => t.Id == id);
+        if (toast != null)
+        {
+            toasts.Remove(toast);
+            StateHasChanged();
+        }
+    }
+}

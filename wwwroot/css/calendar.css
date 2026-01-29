@@ -1,0 +1,96 @@
+body {
+    margin: 0;
+    font-family: "Inter", system-ui, sans-serif;
+    background: linear-gradient(180deg, #f6f9ff, #ffffff);
+}
+
+/* NAVBAR */
+
+.brand {
+    font-weight: 700;
+    font-size: 18px;
+}
+
+
+/* PAGE */
+.calendar-page {
+    padding: 40px;
+}
+
+.back-link {
+    text-decoration: none;
+    color: #6b21a8;
+    font-weight: 500;
+}
+
+.title {
+    font-size: 32px;
+    margin: 16px 0 32px;
+}
+
+/* LAYOUT */
+.calendar-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 40px;
+}
+
+/* CALENDAR */
+.calendar-card {
+    background: white;
+    border-radius: 18px;
+    padding: 24px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.08);
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.day {
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.day:hover {
+    background: #eef2ff;
+}
+
+.has-entry {
+    background: #ecfeff;
+    color: #0f766e;
+}
+
+.dot {
+    font-size: 10px;
+    margin-left: 4px;
+}
+
+/* ENTRY */
+.entry-card {
+    background: white;
+    border-radius: 18px;
+    padding: 32px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.08);
+}
+
+.entry-card h2 {
+    margin-bottom: 4px;
+}
+
+.content-box {
+    margin-top: 16px;
+    line-height: 1.6;
+}
+
+.muted {
+    color: #999;
+}

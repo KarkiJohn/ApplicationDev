@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard | Personal Journal</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --primary:#00c9ff;
+  --secondary:#92fe9d;
+  --card:rgba(255,255,255,.9);
+  --border:rgba(0,0,0,.06);
+  --text:#1f2937;
+  --muted:#6b7280;
+  --shadow:0 20px 40px rgba(0,0,0,.08);
+}
+
+body{
+  margin:0;
+  font-family:Inter,sans-serif;
+  background:linear-gradient(180deg,#f9fbff,#eef2f7);
+  color:var(--text);
+}
+
+.container{max-width:1100px;margin:50px auto;padding:0 20px}
+.center{text-align:center}
+
+.btn-main{
+  padding:14px 32px;
+  border-radius:999px;
+  border:none;
+  background:linear-gradient(135deg,var(--primary),var(--secondary));
+  color:#fff;
+  font-weight:700;
+  cursor:pointer;
+}
+
+.stats{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:22px;
+  margin-top:45px;
+}
+
+.stat{
+  background:var(--card);
+  border-radius:22px;
+  padding:28px;
+  text-align:center;
+  box-shadow:var(--shadow);
+}
+
+.stat-emoji{font-size:2.5rem}
+
+.entries{margin-top:50px}
+.entry{
+  background:var(--card);
+  border-radius:20px;
+  padding:22px;
+  margin-bottom:16px;
+  box-shadow:var(--shadow);
+  position:relative;
+}
+
+.entry-actions{
+  position:absolute;
+  top:16px;
+  right:16px;
+}
+
+.edit-btn{
+  background:#e0f2fe;
+  border:none;
+  padding:6px 12px;
+  border-radius:999px;
+  cursor:pointer;
+}
+
+.delete-btn{
+  background:#fee2e2;
+  color:#b91c1c;
+  border:none;
+  padding:6px 12px;
+  border-radius:999px;
+  cursor:pointer;
+  margin-left:6px;
+}
+
+.modal{
+  position:fixed; inset:0;
+  background:rgba(0,0,0,.55);
+  display:none;
+  justify-content:center;
+  align-items:center;
+}
+
+.modal-box{
+  width:700px;
+  max-width:95%;
+  background:var(--card);
+  border-radius:26px;
+  padding:26px;
+}
+
+label{font-weight:600;margin-top:14px;display:block}
+input,textarea,select{
+  width:100%;
+  padding:12px;
+  margin-top:6px;
+  border-radius:12px;
+  border:1px solid var(--border);
+}
+.error{
+  background:rgba(255,0,0,.1);
+  color:#b91c1c;
+  padding:10px;
+  border-radius:12px;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- COMMON NAVBAR -->
+<div id="navbar"></div>
+
+<div class="container">
+
+  <div class="center">
+    <h1>Your Daily Reflection 🚀</h1>
+    <button class="btn-main" onclick="openModal()">Edit Today’s Entry ✍️</button>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-emoji">🔥</div>
+      <h2 id="totalEntries">0</h2>
+      <p>Total Entries</p>
+    </div>
+
+    <div class="stat">
+      <div class="stat-emoji">📅</div>
+      <h2 id="streak">0</h2>
+      <p>Current Streak</p>
+    </div>
+
+    <div class="stat" id="topMoodStat">
+      <div class="stat-emoji">—</div>
+      <h2>—</h2>
+      <p>Most Frequent Mood</p>
+    </div>
+  </div>
+
+  <!-- ENTRIES -->
+  <div class="entries">
+    <h3>Recent Entries 🕒</h3>
+    <div id="entryList"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal" id="entryModal">
+  <div class="modal-box">
+    <h2>Edit Entry ✏️</h2>
+
+    <input type="hidden" id="entryId">
+
+    <label>Title</label>
+    <input id="title">
+
+    <label>Category</label>
+    <select id="category">
+      <option>General</option>
+      <option>Work</option>
+      <option>Health</option>
+    </select>
+
+    <label>Primary Mood *</label>
+    <select id="primaryMood"></select>
+
+    <label>Secondary Mood (Optional)</label>
+    <select id="secondaryMood"></select>
+
+    <div id="moodError"></div>
+
+    <label>Content</label>
+    <textarea id="content" rows="6"></textarea>
+
+    <br><br>
+    <button onclick="closeModal()">Cancel</button>
+    <button class="btn-main" onclick="saveEntry()">Save</button>
+  </div>
+</div>
+
+<script>
+/* NAVBAR */
+fetch("navbar.html")
+  .then(r=>r.text())
+  .then(t=>document.getElementById("navbar").innerHTML=t);
+
+let entries=[], moods=[];
+
+/* LOAD MOODS */
+async function loadMoods(){
+  const res=await fetch("/api/journal/moods",{credentials:"include"});
+  moods=await res.json();
+
+  primaryMood.innerHTML='<option value="">Select</option>';
+  secondaryMood.innerHTML='<option value="">None</option>';
+
+  moods.forEach(m=>{
+    primaryMood.append(new Option(`${m.emoji} ${m.name}`,m.id));
+    secondaryMood.append(new Option(`${m.emoji} ${m.name}`,m.id));
+  });
+}
+
+/* VALIDATION */
+secondaryMood.onchange=()=>{
+  if(secondaryMood.value===primaryMood.value){
+    moodError.innerHTML='<div class="error">Secondary mood cannot match primary mood</div>';
+    secondaryMood.value="";
+  }else moodError.innerHTML="";
+};
+
+/* DASHBOARD */
+async function loadDashboard(){
+  const res=await fetch("/api/journal",{credentials:"include"});
+  entries=await res.json();
+
+  totalEntries.innerText=entries.length;
+  streak.innerText=entries.length?1:0;
+
+  entryList.innerHTML="";
+  const moodCount={};
+
+  entries.forEach(e=>{
+    if(e.primaryMood){
+      moodCount[e.primaryMood.id]=(moodCount[e.primaryMood.id]||0)+1;
+    }
+
+    entryList.innerHTML+=`
+      <div class="entry">
+        <div class="entry-actions">
+          <button class="edit-btn" onclick='editEntry(${JSON.stringify(e)})'>✏️</button>
+          <button class="delete-btn" onclick='deleteEntry(${e.id})'>🗑</button>
+        </div>
+        <h4>${e.title}</h4>
+        <small>${new Date(e.createdAt).toLocaleString()}</small>
+        <p>${e.content}</p>
+      </div>`;
+  });
+
+  const top=Object.entries(moodCount).sort((a,b)=>b[1]-a[1])[0];
+  if(top){
+    const m=moods.find(x=>x.id==top[0]);
+    topMoodStat.innerHTML=`<div class="stat-emoji">${m.emoji}</div><h2>${m.name}</h2><p>Most Frequent Mood</p>`;
+  }
+}
+
+/* MODAL */
+function openModal(){
+  entryId.value="";
+  title.value="";
+  content.value="";
+  primaryMood.value="";
+  secondaryMood.value="";
+  entryModal.style.display="flex";
+}
+
+function editEntry(e){
+  entryId.value=e.id;
+  title.value=e.title;
+  content.value=e.content;
+  category.value=e.category;
+  primaryMood.value=e.primaryMood?.id||"";
+  secondaryMood.value=e.secondaryMoods?.[0]?.id||"";
+  entryModal.style.display="flex";
+}
+
+function closeModal(){entryModal.style.display="none";}
+
+/* SAVE */
+async function saveEntry(){
+  if(!primaryMood.value){
+    moodError.innerHTML='<div class="error">Primary mood required</div>';
+    return;
+  }
+
+  const payload={
+    title:title.value,
+    content:content.value,
+    category:category.value,
+    primaryMoodId:+primaryMood.value,
+    secondaryMoodIds:secondaryMood.value?[+secondaryMood.value]:[]
+  };
+
+  const id=entryId.value;
+  await fetch(id?`/api/journal/${id}`:"/api/journal",{
+    method:id?"PUT":"POST",
+    headers:{"Content-Type":"application/json"},
+    credentials:"include",
+    body:JSON.stringify(payload)
+  });
+
+  closeModal();
+  loadDashboard();
+}
+
+/* DELETE */
+async function deleteEntry(id){
+  if(!confirm("Delete this entry?")) return;
+
+  await fetch(`/api/journal/${id}`,{
+    method:"DELETE",
+    credentials:"include"
+  });
+
+  loadDashboard();
+}
+
+/* INIT */
+loadMoods();
+loadDashboard();
+</script>
+
+</body>
+</html>

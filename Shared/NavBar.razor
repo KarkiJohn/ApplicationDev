@@ -1,0 +1,339 @@
+@* NavBar.razor *@
+@inject NavigationManager Nav
+<nav class="navbar">
+    <div class="nav-container">
+        <div class="nav-left">
+            <a href="/dashboard" class="logo">
+                <span class="logo-icon">📘</span>
+                <span class="logo-text">Personal Journal</span>
+            </a>
+            
+            <div class="nav-links">
+                <NavLink href="/dashboard" class="nav-link" Match="NavLinkMatch.All">
+                    <span class="link-icon">🏠</span>
+                    <span>Dashboard</span>
+                </NavLink>
+                
+                <NavLink href="/calendar" class="nav-link">
+                    <span class="link-icon">📅</span>
+                    <span>Calendar</span>
+                </NavLink>
+                <NavLink href="/analytics" class="nav-link">
+                    <span class="link-icon">📊</span>
+                    <span>Analytics</span>
+                </NavLink>
+                <NavLink href="/timeline" class="nav-link">
+                    <span class="link-icon">⏱️</span>
+                    <span>Timeline</span>
+                </NavLink>
+            </div>
+        </div>
+
+        <div class="nav-right">
+            
+            
+            <div class="user-menu">
+                <button class="user-button" @onclick="ToggleUserMenu">
+                    <span class="user-avatar">U</span>
+                    <span class="user-name">User</span>
+                    <span class="dropdown-icon">▾</span>
+                </button>
+                
+               @if (showUserMenu)
+{
+    <div class="user-dropdown">
+        <a href="/profile" class="dropdown-item">
+            <span>👤</span> Profile
+        </a>
+        <a href="/settings" class="dropdown-item">
+            <span>⚙️</span> Settings
+        </a>
+        <hr class="dropdown-divider" />
+        <a href="/login" class="dropdown-item logout-btn">
+            <span>🚪</span> Logout
+        </a>
+    </div>
+}
+            </div>
+        </div>
+    </div>
+</nav>
+
+<style>
+    .navbar {
+        background: linear-gradient(90deg, #064e3b 0%, #065f46 50%, #047857 100%);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+    }
+
+    .nav-container {
+        max-width: 100%;
+        margin: 0 auto;
+        padding: 0 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        height: 60px;
+    }
+
+    .nav-left {
+        display: flex;
+        align-items: center;
+        gap: 3rem;
+    }
+
+    .logo {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        text-decoration: none;
+        color: white;
+        font-weight: 600;
+        font-size: 1.1rem;
+    }
+
+    .logo-icon {
+        font-size: 1.5rem;
+    }
+
+    .logo-text {
+        color: white;
+    }
+
+    .nav-links {
+        display: flex;
+        gap: 0.25rem;
+        align-items: center;
+    }
+
+    .nav-link {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1.25rem;
+        color: rgba(255, 255, 255, 0.9);
+        text-decoration: none;
+        border-radius: 12px;
+        font-weight: 500;
+        font-size: 0.95rem;
+        transition: all 0.2s ease;
+        background: transparent;
+    }
+
+    .nav-link:hover {
+        background: rgba(255, 255, 255, 0.15);
+        color: white;
+    }
+
+    .nav-link.active {
+        background: rgba(255, 255, 255, 0.25);
+        color: white;
+        font-weight: 600;
+    }
+
+    .link-icon {
+        font-size: 1rem;
+    }
+
+    .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .theme-toggle {
+        background: rgba(255, 255, 255, 0.2);
+        border: none;
+        color: white;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .theme-toggle:hover {
+        background: rgba(255, 255, 255, 0.3);
+        transform: scale(1.05);
+    }
+
+    .theme-icon {
+        font-size: 1.25rem;
+    }
+
+    .user-menu {
+        position: relative;
+    }
+
+    .user-button {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        background: rgba(239, 68, 68, 0.85);
+        border: none;
+        color: white;
+        padding: 0.4rem 1rem;
+        border-radius: 20px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-weight: 500;
+        font-size: 0.95rem;
+    }
+
+    .user-button:hover {
+        background: rgba(239, 68, 68, 1);
+        transform: translateY(-1px);
+    }
+
+    .user-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: rgba(239, 68, 68, 1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 0.875rem;
+        border: 2px solid rgba(255, 255, 255, 0.5);
+    }
+
+    .user-name {
+        font-size: 0.95rem;
+    }
+
+    .dropdown-icon {
+        transition: transform 0.3s ease;
+        font-size: 0.8rem;
+        margin-left: -0.25rem;
+    }
+
+    .user-button:hover .dropdown-icon {
+        transform: translateY(2px);
+    }
+
+    .user-dropdown {
+        position: absolute;
+        top: calc(100% + 0.5rem);
+        right: 0;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        min-width: 200px;
+        overflow: hidden;
+        animation: slideDown 0.2s ease;
+    }
+
+    @@keyframes slideDown {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .dropdown-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.875rem 1.25rem;
+        color: #1f2937;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        font-weight: 500;
+        border: none;
+        background: none;
+        width: 100%;
+        text-align: left;
+        cursor: pointer;
+        font-size: 0.95rem;
+    }
+
+    .dropdown-item:hover {
+        background: #f3f4f6;
+        color: #064e3b;
+    }
+
+    .dropdown-item span {
+        font-size: 1rem;
+    }
+
+    .dropdown-divider {
+        margin: 0.25rem 0;
+        border: none;
+        border-top: 1px solid #e5e7eb;
+    }
+
+    .logout-btn {
+        color: #ef4444;
+    }
+
+    .logout-btn:hover {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    /* Responsive */
+    @@media (max-width: 1024px) {
+        .nav-links {
+            gap: 0;
+        }
+        
+        .nav-link {
+            padding: 0.5rem 1rem;
+            font-size: 0.9rem;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .nav-links {
+            display: none;
+        }
+
+        .user-name {
+            display: none;
+        }
+
+        .nav-container {
+            padding: 0 1rem;
+        }
+
+        .logo-text {
+            display: none;
+        }
+        
+        .nav-left {
+            gap: 1rem;
+        }
+    }
+</style>
+
+@code {
+    private bool isDark = false;
+    private bool showUserMenu = false;
+
+    private void ToggleTheme()
+    {
+        isDark = !isDark;
+        // Add JS interop to persist theme and toggle document theme
+    }
+
+    private void ToggleUserMenu()
+    {
+        showUserMenu = !showUserMenu;
+    }
+
+    private void Logout()
+    {
+        showUserMenu = false;
+        // Implement logout logic - redirect to /login
+    }
+}

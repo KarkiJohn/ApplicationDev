@@ -1,0 +1,489 @@
+@page "/login"
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<div class="login-page">
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="logo">
+                    <span class="logo-icon">📘</span>
+                    <span class="logo-text">Personal Journal</span>
+                </div>
+                <h1 class="login-title">Enter PIN</h1>
+                <p class="login-subtitle">Enter your 4-digit PIN to continue</p>
+            </div>
+
+            <div class="login-form">
+                <div class="pin-container">
+                    @for (int i = 0; i < 4; i++)
+                    {
+                        var index = i;
+                        <input type="text" 
+                               maxlength="1" 
+                               class="pin-input @(pin[index] != "" ? "filled" : "")"
+                               @bind="pin[index]"
+                               @bind:event="oninput"
+                               @onkeydown="@(e => HandleKeyDown(e, index))"
+                               @ref="pinInputs[index]" />
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="error-message">
+                        <span class="error-icon">⚠️</span>
+                        <span>@error</span>
+                    </div>
+                }
+
+                <button class="login-btn" 
+                        @onclick="HandleLogin" 
+                        disabled="@isLoading">
+                    @if (isLoading)
+                    {
+                        <span class="spinner"></span>
+                        <span>Verifying...</span>
+                    }
+                    else
+                    {
+                        <span>Unlock</span>
+                        <span class="btn-arrow">→</span>
+                    }
+                </button>
+            </div>
+        </div>
+
+        <button class="theme-toggle" @onclick="ToggleTheme" title="Toggle theme">
+            <span class="theme-icon">@(isDark ? "☀️" : "🌙")</span>
+        </button>
+    </div>
+</div>
+
+<style>
+    :root {
+        --bg: #f6f8fb;
+        --card: #ffffff;
+        --text: #111827;
+        --muted: #6b7280;
+        --accent: #064e3b;
+        --accent-light: #10b981;
+        --border: #e5e7eb;
+        --hover: #f3f4f6;
+        --error: #ef4444;
+        --error-bg: #fee2e2;
+    }
+
+    [data-theme="dark"] {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #10b981;
+        --accent-light: #34d399;
+        --border: #334155;
+        --hover: #334155;
+        --error: #f87171;
+        --error-bg: #7f1d1d;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        background: var(--bg);
+        color: var(--text);
+        transition: background 0.3s, color 0.3s;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+
+    .login-page {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .login-page::before {
+        content: '';
+        position: absolute;
+        width: 500px;
+        height: 500px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 50%;
+        top: -250px;
+        right: -250px;
+        animation: float 6s ease-in-out infinite;
+    }
+
+    .login-page::after {
+        content: '';
+        position: absolute;
+        width: 400px;
+        height: 400px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 50%;
+        bottom: -200px;
+        left: -200px;
+        animation: float 8s ease-in-out infinite reverse;
+    }
+
+    @@keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-20px); }
+    }
+
+    .login-container {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 450px;
+    }
+
+    .login-card {
+        background: var(--card);
+        border-radius: 24px;
+        padding: 3rem;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        animation: slideUp 0.6s ease;
+    }
+
+    @@keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateY(40px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .login-header {
+        text-align: center;
+        margin-bottom: 2.5rem;
+    }
+
+    .logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .logo-icon {
+        font-size: 2.5rem;
+        animation: bounce 2s ease-in-out infinite;
+    }
+
+    @@keyframes bounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+    }
+
+    .logo-text {
+        font-size: 1.5rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--accent), var(--accent-light));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .login-title {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 0.5rem;
+    }
+
+    .login-subtitle {
+        color: var(--muted);
+        font-size: 1rem;
+    }
+
+    .login-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .pin-container {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin: 1rem 0;
+    }
+
+    .pin-input {
+        width: 70px;
+        height: 70px;
+        font-size: 2rem;
+        font-weight: 700;
+        text-align: center;
+        border: 2px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg);
+        color: var(--text);
+        transition: all 0.2s;
+    }
+
+    .pin-input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px rgba(6, 78, 59, 0.1);
+    }
+
+    .pin-input.filled {
+        border-color: var(--accent);
+        background: var(--hover);
+    }
+
+    .error-message {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.875rem 1rem;
+        background: var(--error-bg);
+        border: 1px solid var(--error);
+        border-radius: 12px;
+        color: var(--error);
+        font-weight: 500;
+        animation: shake 0.4s ease;
+    }
+
+    @@keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-10px); }
+        75% { transform: translateX(10px); }
+    }
+
+    .error-icon {
+        font-size: 1.25rem;
+    }
+
+    .login-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 1rem;
+        background: linear-gradient(135deg, var(--accent), var(--accent-light));
+        color: white;
+        border: none;
+        border-radius: 12px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-top: 0.5rem;
+    }
+
+    .login-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 16px rgba(6, 78, 59, 0.3);
+    }
+
+    .login-btn:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+    }
+
+    .btn-arrow {
+        font-size: 1.25rem;
+        transition: transform 0.3s;
+    }
+
+    .login-btn:hover:not(:disabled) .btn-arrow {
+        transform: translateX(5px);
+    }
+
+    .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-top-color: white;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @@keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    .theme-toggle {
+        position: absolute;
+        top: -4rem;
+        right: 0;
+        background: rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(10px);
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        color: white;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .theme-toggle:hover {
+        background: rgba(255, 255, 255, 0.3);
+        transform: rotate(20deg) scale(1.1);
+    }
+
+    .theme-icon {
+        font-size: 1.5rem;
+    }
+
+    @@media (max-width: 768px) {
+        .login-page {
+            padding: 1rem;
+        }
+
+        .login-card {
+            padding: 2rem 1.5rem;
+        }
+
+        .login-title {
+            font-size: 1.75rem;
+        }
+
+        .pin-input {
+            width: 60px;
+            height: 60px;
+            font-size: 1.75rem;
+        }
+
+        .pin-container {
+            gap: 0.5rem;
+        }
+
+        .theme-toggle {
+            top: 1rem;
+            right: 1rem;
+        }
+    }
+</style>
+
+@code {
+    private string[] pin = new string[4] { "", "", "", "" };
+    private ElementReference[] pinInputs = new ElementReference[4];
+    private string error = "";
+    private bool isLoading = false;
+    private bool isDark = false;
+    private bool hasRendered = false;
+    private const string CORRECT_PIN = "1379";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            hasRendered = true;
+            try
+            {
+                var theme = await JS.InvokeAsync<string>("themeManager.init");
+                isDark = theme == "dark";
+                StateHasChanged();
+                
+                // Focus first input
+                await JS.InvokeVoidAsync("eval", "document.querySelector('.pin-input').focus()");
+            }
+            catch
+            {
+                isDark = false;
+            }
+        }
+    }
+
+    async Task ToggleTheme()
+    {
+        if (!hasRendered) return;
+        try
+        {
+            var newTheme = await JS.InvokeAsync<string>("themeManager.toggle");
+            isDark = newTheme == "dark";
+        }
+        catch
+        {
+            isDark = !isDark;
+        }
+    }
+
+    async Task HandleKeyDown(KeyboardEventArgs e, int index)
+    {
+        if (e.Key == "Backspace")
+        {
+            if (string.IsNullOrEmpty(pin[index]) && index > 0)
+            {
+                // Move to previous input on backspace if current is empty
+                await JS.InvokeVoidAsync("eval", $"document.querySelectorAll('.pin-input')[{index - 1}].focus()");
+            }
+        }
+        else if (e.Key == "Enter")
+        {
+            await HandleLogin();
+        }
+        else if (e.Key.Length == 1 && char.IsDigit(e.Key[0]))
+        {
+            // Auto-advance to next input
+            await Task.Delay(50); // Small delay to ensure binding updates
+            if (index < 3)
+            {
+                await JS.InvokeVoidAsync("eval", $"document.querySelectorAll('.pin-input')[{index + 1}].focus()");
+            }
+        }
+    }
+
+    async Task HandleLogin()
+    {
+        error = "";
+
+        var enteredPin = string.Join("", pin);
+
+        if (enteredPin.Length != 4)
+        {
+            error = "Please enter all 4 digits";
+            return;
+        }
+
+        if (!enteredPin.All(char.IsDigit))
+        {
+            error = "PIN must contain only numbers";
+            return;
+        }
+
+        isLoading = true;
+        StateHasChanged();
+
+        // Simulate a small delay for better UX
+        await Task.Delay(500);
+
+        if (enteredPin == CORRECT_PIN)
+        {
+            Nav.NavigateTo("/dashboard", true);
+        }
+        else
+        {
+            error = "Incorrect PIN. Please try again.";
+            // Clear the PIN inputs
+            pin = new string[4] { "", "", "", "" };
+            isLoading = false;
+            StateHasChanged();
+            
+            // Focus first input again
+            await JS.InvokeVoidAsync("eval", "document.querySelector('.pin-input').focus()");
+        }
+    }
+}

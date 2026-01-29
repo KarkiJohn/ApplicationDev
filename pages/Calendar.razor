@@ -1,0 +1,535 @@
+@page "/calendar"
+@inject JournalDbContext Db
+@inject IJSRuntime JS
+
+<div class="calendar-page">
+    <div class="page-header">
+        <a class="back-link" href="/dashboard">
+            <span class="back-icon">←</span>
+            Back to Dashboard
+        </a>
+        
+        <div class="header-actions">
+            <button class="theme-toggle" @onclick="ToggleTheme" title="Toggle theme">
+                <span class="theme-icon">@(isDark ? "☀️" : "🌙")</span>
+            </button>
+        </div>
+    </div>
+
+    <h1 class="title">📅 Calendar History</h1>
+
+    <div class="calendar-layout">
+        <!-- LEFT: CALENDAR -->
+        <div class="calendar-card">
+            <div class="calendar-header">
+                <button class="month-nav" @onclick="PreviousMonth">‹</button>
+                <h3>@CurrentMonth</h3>
+                <button class="month-nav" @onclick="NextMonth">›</button>
+            </div>
+
+            <div class="weekdays">
+                <span>Sun</span>
+                <span>Mon</span>
+                <span>Tue</span>
+                <span>Wed</span>
+                <span>Thu</span>
+                <span>Fri</span>
+                <span>Sat</span>
+            </div>
+
+            <div class="calendar-grid">
+                @foreach (var day in Days)
+                {
+                    <div class="day @(day.HasEntry ? "has-entry" : "") @(day.IsToday ? "today" : "") @(SelectedEntry?.CreatedAt.Date == day.Date ? "selected" : "")"
+                         @onclick="() => SelectDay(day.Date)">
+                        <span class="day-number">@day.Day</span>
+                        @if (day.HasEntry)
+                        {
+                            <span class="dot">●</span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- RIGHT: ENTRY -->
+        <div class="entry-card">
+            @if (SelectedEntry == null)
+            {
+                <div class="empty-state">
+                    <span class="empty-icon">📝</span>
+                    <p class="empty-text">Select a date to view entry</p>
+                    <p class="empty-hint">Dates with entries are marked with a dot</p>
+                </div>
+            }
+            else
+            {
+                <div class="entry-header">
+                    <div>
+                        <h2 class="entry-title">@SelectedEntry.Title</h2>
+                        <div class="entry-meta">
+                            <span class="meta-item">📅 @SelectedEntry.CreatedAt.ToString("dddd, dd MMMM yyyy")</span>
+                            <span class="meta-item">🕐 @SelectedEntry.CreatedAt.ToString("hh:mm tt")</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-box">
+                    @((MarkupString)FormatContent(SelectedEntry.Content))
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    :root {
+        --bg: #f6f8fb;
+        --card: #ffffff;
+        --text: #111827;
+        --muted: #6b7280;
+        --accent: #064e3b;
+        --accent-light: #10b981;
+        --border: #e5e7eb;
+        --hover: #f3f4f6;
+    }
+
+    [data-theme="dark"] {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #10b981;
+        --accent-light: #34d399;
+        --border: #334155;
+        --hover: #334155;
+    }
+
+    body {
+        background: var(--bg);
+        color: var(--text);
+        transition: background 0.3s, color 0.3s;
+    }
+
+    .calendar-page {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+        min-height: 100vh;
+        background: var(--bg);
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+
+    .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--muted);
+        text-decoration: none;
+        font-weight: 500;
+        transition: all 0.2s;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+    }
+
+    .back-link:hover {
+        color: var(--accent);
+        background: var(--hover);
+    }
+
+    .back-icon {
+        font-size: 1.25rem;
+    }
+
+    .header-actions {
+        display: flex;
+        gap: 0.75rem;
+    }
+
+    .theme-toggle {
+        background: var(--card);
+        border: 2px solid var(--border);
+        color: var(--text);
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    .theme-toggle:hover {
+        background: var(--accent);
+        border-color: var(--accent);
+        transform: rotate(20deg) scale(1.05);
+    }
+
+    .theme-toggle:hover .theme-icon {
+        filter: brightness(0) invert(1);
+    }
+
+    .theme-icon {
+        font-size: 1.25rem;
+    }
+
+    .title {
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 2rem;
+        color: var(--text);
+    }
+
+    .calendar-layout {
+        display: grid;
+        grid-template-columns: 1fr 1.5fr;
+        gap: 2rem;
+    }
+
+    .calendar-card,
+    .entry-card {
+        background: var(--card);
+        border-radius: 16px;
+        padding: 2rem;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        border: 1px solid var(--border);
+    }
+
+    .calendar-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+
+    .calendar-header h3 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--accent);
+        margin: 0;
+    }
+
+    .month-nav {
+        background: var(--hover);
+        border: 1px solid var(--border);
+        color: var(--text);
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 1.25rem;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .month-nav:hover {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+    }
+
+    .weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+        font-size: 0.875rem;
+        color: var(--muted);
+        text-align: center;
+    }
+
+    .calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.5rem;
+    }
+
+    .day {
+        aspect-ratio: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+        border: 2px solid transparent;
+        background: var(--hover);
+        position: relative;
+        font-weight: 500;
+    }
+
+    .day:hover {
+        background: var(--accent-light);
+        color: white;
+        transform: scale(1.05);
+    }
+
+    .day.has-entry {
+        background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+        color: white;
+        font-weight: 600;
+    }
+
+    .day.today {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    .day.selected {
+        background: var(--accent);
+        color: white;
+        transform: scale(1.1);
+        box-shadow: 0 4px 12px rgba(6, 78, 59, 0.3);
+    }
+
+    .day-number {
+        font-size: 1rem;
+    }
+
+    .dot {
+        position: absolute;
+        bottom: 4px;
+        font-size: 0.5rem;
+        color: white;
+    }
+
+    .entry-card {
+        min-height: 500px;
+    }
+
+    .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        text-align: center;
+        padding: 3rem;
+    }
+
+    .empty-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+    }
+
+    .empty-text {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--text);
+        margin-bottom: 0.5rem;
+    }
+
+    .empty-hint {
+        color: var(--muted);
+        font-size: 0.95rem;
+    }
+
+    .entry-header {
+        margin-bottom: 1.5rem;
+        padding-bottom: 1.5rem;
+        border-bottom: 2px solid var(--border);
+    }
+
+    .entry-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: var(--text);
+        margin: 0 0 0.75rem 0;
+    }
+
+    .entry-meta {
+        display: flex;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+    }
+
+    .meta-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+    .content-box {
+        background: var(--hover);
+        border-radius: 12px;
+        padding: 1.5rem;
+        line-height: 1.8;
+        color: var(--text);
+        border: 1px solid var(--border);
+    }
+
+    .content-box b {
+        color: var(--accent);
+        font-weight: 700;
+    }
+
+    .content-box i {
+        color: var(--accent-light);
+    }
+
+    /* Responsive */
+    @@media (max-width: 1024px) {
+        .calendar-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .calendar-card {
+            order: 1;
+        }
+
+        .entry-card {
+            order: 2;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .calendar-page {
+            padding: 1rem;
+        }
+
+        .title {
+            font-size: 2rem;
+        }
+
+        .calendar-card,
+        .entry-card {
+            padding: 1.5rem;
+        }
+
+        .day {
+            font-size: 0.875rem;
+        }
+    }
+</style>
+
+@code {
+    List<JournalEntry> Entries = new();
+    List<CalendarDay> Days = new();
+
+    JournalEntry? SelectedEntry;
+    DateTime Month = DateTime.Now;
+    bool isDark = false;
+    private bool hasRendered = false;
+
+    string CurrentMonth => Month.ToString("MMMM yyyy");
+
+    protected override void OnInitialized()
+    {
+        Entries = Db.JournalEntries.ToList();
+        BuildCalendar();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            hasRendered = true;
+            try
+            {
+                var theme = await JS.InvokeAsync<string>("themeManager.init");
+                isDark = theme == "dark";
+                StateHasChanged();
+            }
+            catch
+            {
+                // If JS not available yet, default to light theme
+                isDark = false;
+            }
+        }
+    }
+
+    void BuildCalendar()
+    {
+        Days.Clear();
+        int totalDays = DateTime.DaysInMonth(Month.Year, Month.Month);
+        var firstDay = new DateTime(Month.Year, Month.Month, 1);
+        int startOffset = (int)firstDay.DayOfWeek;
+
+        // Add empty days for offset
+        for (int i = 0; i < startOffset; i++)
+        {
+            Days.Add(new CalendarDay { Day = 0, Date = DateTime.MinValue, HasEntry = false });
+        }
+
+        // Add actual days
+        for (int i = 1; i <= totalDays; i++)
+        {
+            var date = new DateTime(Month.Year, Month.Month, i);
+            Days.Add(new CalendarDay
+            {
+                Date = date,
+                Day = i,
+                HasEntry = Entries.Any(e => e.CreatedAt.Date == date),
+                IsToday = date.Date == DateTime.Today
+            });
+        }
+    }
+
+    void SelectDay(DateTime date)
+    {
+        if (date == DateTime.MinValue) return;
+        SelectedEntry = Entries.FirstOrDefault(e => e.CreatedAt.Date == date);
+    }
+
+    void PreviousMonth()
+    {
+        Month = Month.AddMonths(-1);
+        BuildCalendar();
+        SelectedEntry = null;
+    }
+
+    void NextMonth()
+    {
+        Month = Month.AddMonths(1);
+        BuildCalendar();
+        SelectedEntry = null;
+    }
+
+    async Task ToggleTheme()
+    {
+        if (!hasRendered) return;
+        
+        try
+        {
+            var newTheme = await JS.InvokeAsync<string>("themeManager.toggle");
+            isDark = newTheme == "dark";
+        }
+        catch
+        {
+            // Fallback if JS not available
+            isDark = !isDark;
+        }
+    }
+
+    string FormatContent(string text)
+    {
+        return text
+            .Replace("**", "<b>")
+            .Replace("*", "<i>")
+            .Replace("^", "<sup>");
+    }
+
+    class CalendarDay
+    {
+        public DateTime Date { get; set; }
+        public int Day { get; set; }
+        public bool HasEntry { get; set; }
+        public bool IsToday { get; set; }
+    }
+}

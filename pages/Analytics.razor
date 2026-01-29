@@ -1,0 +1,944 @@
+@page "/analytics"
+@inject JournalDbContext Db
+@inject IJSRuntime JS
+
+<div class="analytics-page">
+    <div class="page-header">
+        <a class="back-link" href="/dashboard">
+            <span class="back-icon">←</span>
+            Back to Dashboard
+        </a>
+        
+        <div class="header-actions">
+            <button class="theme-toggle" @onclick="ToggleTheme" title="Toggle theme">
+                <span class="theme-icon">@(isDark ? "☀️" : "🌙")</span>
+            </button>
+        </div>
+    </div>
+
+    <h1 class="title">📊 Analytics Dashboard</h1>
+
+    <!-- Date Range Filter -->
+    <div class="filter-card">
+        <div class="filter-row">
+            <div class="filter-group">
+                <label>From Date</label>
+                <input type="date" @bind="startDate" class="date-input" />
+            </div>
+            <div class="filter-group">
+                <label>To Date</label>
+                <input type="date" @bind="endDate" class="date-input" />
+            </div>
+            <button class="apply-btn" @onclick="ApplyFilter">Apply Filter</button>
+            <button class="reset-btn" @onclick="ResetFilter">Reset</button>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="stats-grid">
+        <!-- Mood Distribution -->
+        <div class="stat-card large">
+            <h3 class="card-title">🎭 Mood Distribution</h3>
+            <div class="mood-chart">
+                @foreach (var mood in MoodStats)
+                {
+                    <div class="mood-bar">
+                        <div class="mood-label">
+                            <span class="mood-emoji">@mood.Emoji</span>
+                            <span>@mood.Name</span>
+                        </div>
+                        <div class="bar-container">
+                            <div class="bar" style="width: @mood.Percentage%; background: @mood.ColorCode;">
+                                <span class="bar-value">@mood.Percentage%</span>
+                            </div>
+                        </div>
+                        <span class="count">@mood.Count entries</span>
+                    </div>
+                }
+                @if (!MoodStats.Any())
+                {
+                    <p class="empty-message">No mood data available</p>
+                }
+            </div>
+        </div>
+
+        <!-- Most Frequent Mood -->
+        <div class="stat-card">
+            <h3 class="card-title">🏆 Most Frequent Mood</h3>
+            <div class="featured-stat">
+                @if (MostFrequentMood != null)
+                {
+                    <div class="featured-emoji">@MostFrequentMood.Emoji</div>
+                    <div class="featured-label">@MostFrequentMood.Name</div>
+                    <div class="featured-count">@MostFrequentMoodCount entries</div>
+                }
+                else
+                {
+                    <p class="empty-message">No mood data</p>
+                }
+            </div>
+        </div>
+
+        <!-- Daily Streak -->
+        <div class="stat-card">
+            <h3 class="card-title">🔥 Daily Streak</h3>
+            <div class="featured-stat">
+                <div class="featured-number">@CurrentStreak</div>
+                <div class="featured-label">Consecutive Days</div>
+            </div>
+        </div>
+
+        <!-- Longest Streak -->
+        <div class="stat-card">
+            <h3 class="card-title">⭐ Longest Streak</h3>
+            <div class="featured-stat">
+                <div class="featured-number">@LongestStreak</div>
+                <div class="featured-label">Maximum Achieved</div>
+            </div>
+        </div>
+
+        <!-- Total Entries -->
+        <div class="stat-card">
+            <h3 class="card-title">📝 Total Entries</h3>
+            <div class="featured-stat">
+                <div class="featured-number">@TotalEntries</div>
+                <div class="featured-label">Journal Entries</div>
+            </div>
+        </div>
+
+        <!-- Most Used Tags -->
+        <div class="stat-card large">
+            <h3 class="card-title">🏷️ Most Used Tags</h3>
+            <div class="tags-chart">
+                @if (TopTags.Any())
+                {
+                    @foreach (var tag in TopTags)
+                    {
+                        <div class="tag-item">
+                            <div class="tag-bar">
+                                <div class="tag-fill" style="width: @tag.Percentage%; background: linear-gradient(135deg, #064e3b, #10b981);"></div>
+                            </div>
+                            <div class="tag-info">
+                                <span class="tag-name">#@tag.Name</span>
+                                <span class="tag-count">@tag.Count uses</span>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="empty-message">No tags found in selected date range</p>
+                }
+            </div>
+        </div>
+
+        <!-- Mood Category Breakdown -->
+        <div class="stat-card">
+            <h3 class="card-title">📂 Mood Categories</h3>
+            <div class="tag-breakdown">
+                @if (CategoryBreakdown.Any())
+                {
+                    @foreach (var category in CategoryBreakdown)
+                    {
+                        <div class="category-item">
+                            <div class="category-header">
+                                <span class="category-name">@category.Name</span>
+                                <span class="category-percent">@category.Percentage%</span>
+                            </div>
+                            <div class="category-bar">
+                                <div class="category-fill" style="width: @category.Percentage%; background: @category.Color"></div>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="empty-message">No category data available</p>
+                }
+            </div>
+        </div>
+
+        <!-- Word Count Trends -->
+        <div class="stat-card large">
+            <h3 class="card-title">📈 Word Count Trends</h3>
+            <div class="word-stats">
+                <div class="word-stat-item">
+                    <div class="word-stat-label">Average Words</div>
+                    <div class="word-stat-value">@AverageWordCount</div>
+                </div>
+                <div class="word-stat-item">
+                    <div class="word-stat-label">Total Words</div>
+                    <div class="word-stat-value">@TotalWordCount</div>
+                </div>
+                <div class="word-stat-item">
+                    <div class="word-stat-label">Longest Entry</div>
+                    <div class="word-stat-value">@LongestEntryWords</div>
+                </div>
+                <div class="word-stat-item">
+                    <div class="word-stat-label">Shortest Entry</div>
+                    <div class="word-stat-value">@ShortestEntryWords</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Missed Days -->
+        <div class="stat-card">
+            <h3 class="card-title">📅 Missed Days</h3>
+            <div class="missed-days">
+                <div class="missed-count">@MissedDays</div>
+                <div class="missed-label">Days without entries</div>
+                @if (MissedDays > 0)
+                {
+                    <div class="missed-message">Keep going! Consistency is key 💪</div>
+                }
+                else
+                {
+                    <div class="perfect-message">Perfect! No missed days 🎉</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    :root {
+        --bg: #f6f8fb;
+        --card: #ffffff;
+        --text: #111827;
+        --muted: #6b7280;
+        --accent: #064e3b;
+        --accent-light: #10b981;
+        --border: #e5e7eb;
+        --hover: #f3f4f6;
+    }
+
+    [data-theme="dark"] {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #10b981;
+        --accent-light: #34d399;
+        --border: #334155;
+        --hover: #334155;
+    }
+
+    body {
+        background: var(--bg);
+        color: var(--text);
+        transition: background 0.3s, color 0.3s;
+    }
+
+    .analytics-page {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+        min-height: 100vh;
+        background: var(--bg);
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+
+    .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--muted);
+        text-decoration: none;
+        font-weight: 500;
+        transition: all 0.2s;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+    }
+
+    .back-link:hover {
+        color: var(--accent);
+        background: var(--hover);
+    }
+
+    .back-icon {
+        font-size: 1.25rem;
+    }
+
+    .header-actions {
+        display: flex;
+        gap: 0.75rem;
+    }
+
+    .theme-toggle {
+        background: var(--card);
+        border: 2px solid var(--border);
+        color: var(--text);
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    .theme-toggle:hover {
+        background: var(--accent);
+        border-color: var(--accent);
+        transform: rotate(20deg) scale(1.05);
+    }
+
+    .theme-toggle:hover .theme-icon {
+        filter: brightness(0) invert(1);
+    }
+
+    .theme-icon {
+        font-size: 1.25rem;
+    }
+
+    .title {
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 2rem;
+        color: var(--text);
+    }
+
+    .filter-card {
+        background: var(--card);
+        border-radius: 16px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        border: 1px solid var(--border);
+    }
+
+    .filter-row {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-end;
+        flex-wrap: wrap;
+    }
+
+    .filter-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .filter-group label {
+        font-weight: 600;
+        color: var(--text);
+        font-size: 0.9rem;
+    }
+
+    .date-input {
+        padding: 0.75rem 1rem;
+        border: 2px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 0.95rem;
+        transition: all 0.2s;
+    }
+
+    .date-input:focus {
+        outline: none;
+        border-color: var(--accent);
+    }
+
+    .apply-btn,
+    .reset-btn {
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        border: none;
+    }
+
+    .apply-btn {
+        background: linear-gradient(135deg, var(--accent), var(--accent-light));
+        color: white;
+    }
+
+    .apply-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(6, 78, 59, 0.3);
+    }
+
+    .reset-btn {
+        background: var(--hover);
+        color: var(--text);
+        border: 1px solid var(--border);
+    }
+
+    .reset-btn:hover {
+        background: var(--border);
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .stat-card {
+        background: var(--card);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        border: 1px solid var(--border);
+        transition: transform 0.2s;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-4px);
+    }
+
+    .stat-card.large {
+        grid-column: span 2;
+    }
+
+    .card-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 1.5rem;
+    }
+
+    .featured-stat {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem 0;
+    }
+
+    .featured-emoji {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+    }
+
+    .featured-number {
+        font-size: 3rem;
+        font-weight: 700;
+        color: var(--accent);
+    }
+
+    .featured-label {
+        font-size: 1.1rem;
+        color: var(--muted);
+        margin-top: 0.5rem;
+    }
+
+    .featured-count {
+        font-size: 0.95rem;
+        color: var(--muted);
+        margin-top: 0.25rem;
+    }
+
+    .mood-chart {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .mood-bar {
+        display: grid;
+        grid-template-columns: 150px 1fr auto;
+        gap: 1rem;
+        align-items: center;
+    }
+
+    .mood-label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 600;
+    }
+
+    .mood-emoji {
+        font-size: 1.5rem;
+    }
+
+    .bar-container {
+        background: var(--hover);
+        border-radius: 8px;
+        height: 32px;
+        overflow: hidden;
+    }
+
+    .bar {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 0.75rem;
+        border-radius: 8px;
+        transition: width 0.5s ease;
+    }
+
+    .bar-value {
+        color: white;
+        font-weight: 700;
+        font-size: 0.875rem;
+    }
+
+    .count {
+        color: var(--muted);
+        font-size: 0.9rem;
+        min-width: 80px;
+    }
+
+    .tags-chart {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .tag-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .tag-bar {
+        height: 8px;
+        background: var(--hover);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    .tag-fill {
+        height: 100%;
+        transition: width 0.5s ease;
+    }
+
+    .tag-info {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .tag-name {
+        font-weight: 600;
+        color: var(--text);
+    }
+
+    .tag-count {
+        color: var(--muted);
+        font-size: 0.9rem;
+    }
+
+    .tag-breakdown {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .category-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .category-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .category-name {
+        font-weight: 600;
+        color: var(--text);
+    }
+
+    .category-percent {
+        color: var(--accent);
+        font-weight: 700;
+    }
+
+    .category-bar {
+        height: 8px;
+        background: var(--hover);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    .category-fill {
+        height: 100%;
+        transition: width 0.5s ease;
+    }
+
+    .word-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .word-stat-item {
+        text-align: center;
+        padding: 1.5rem;
+        background: var(--hover);
+        border-radius: 12px;
+    }
+
+    .word-stat-label {
+        font-size: 0.9rem;
+        color: var(--muted);
+        margin-bottom: 0.5rem;
+    }
+
+    .word-stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--accent);
+    }
+
+    .missed-days {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem 0;
+    }
+
+    .missed-count {
+        font-size: 3rem;
+        font-weight: 700;
+        color: var(--accent);
+    }
+
+    .missed-label {
+        color: var(--muted);
+        margin-top: 0.5rem;
+    }
+
+    .missed-message,
+    .perfect-message {
+        margin-top: 1rem;
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        font-weight: 600;
+    }
+
+    .missed-message {
+        background: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+    }
+
+    .perfect-message {
+        background: rgba(16, 185, 129, 0.1);
+        color: var(--accent-light);
+    }
+
+    .empty-message {
+        text-align: center;
+        color: var(--muted);
+        padding: 2rem;
+    }
+
+    @@media (max-width: 768px) {
+        .analytics-page {
+            padding: 1rem;
+        }
+
+        .title {
+            font-size: 2rem;
+        }
+
+        .stat-card.large {
+            grid-column: span 1;
+        }
+
+        .mood-bar {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+@code {
+    private bool isDark = false;
+    private bool hasRendered = false;
+
+    private DateTime startDate = DateTime.Now.AddMonths(-1);
+    private DateTime endDate = DateTime.Now;
+
+    private List<JournalEntry> allEntries = new();
+    private List<JournalEntry> filteredEntries = new();
+    private List<Mood> allMoods = new();
+    private List<Tag> allTags = new();
+
+    // Stats
+    private List<MoodStat> MoodStats = new();
+    private Mood? MostFrequentMood;
+    private int MostFrequentMoodCount = 0;
+    private int CurrentStreak = 0;
+    private int LongestStreak = 0;
+    private int TotalEntries = 0;
+    private List<TagStat> TopTags = new();
+    private List<CategoryStat> CategoryBreakdown = new();
+    private int AverageWordCount = 0;
+    private int TotalWordCount = 0;
+    private int LongestEntryWords = 0;
+    private int ShortestEntryWords = 0;
+    private int MissedDays = 0;
+
+    protected override void OnInitialized()
+    {
+        // Load all data with relationships
+        allMoods = Db.Moods.ToList();
+        allTags = Db.Tags.ToList();
+        allEntries = Db.JournalEntries
+            .Include(e => e.PrimaryMood)
+            .Include(e => e.SecondaryMoods)
+            .Include(e => e.Tags)
+            .ToList();
+        
+        filteredEntries = allEntries;
+        CalculateStats();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            hasRendered = true;
+            try
+            {
+                var theme = await JS.InvokeAsync<string>("themeManager.init");
+                isDark = theme == "dark";
+                StateHasChanged();
+            }
+            catch
+            {
+                isDark = false;
+            }
+        }
+    }
+
+    async Task ToggleTheme()
+    {
+        if (!hasRendered) return;
+        try
+        {
+            var newTheme = await JS.InvokeAsync<string>("themeManager.toggle");
+            isDark = newTheme == "dark";
+        }
+        catch
+        {
+            isDark = !isDark;
+        }
+    }
+
+    void ApplyFilter()
+    {
+        filteredEntries = allEntries
+            .Where(e => e.CreatedAt.Date >= startDate.Date && e.CreatedAt.Date <= endDate.Date)
+            .ToList();
+        CalculateStats();
+    }
+
+    void ResetFilter()
+    {
+        startDate = DateTime.Now.AddMonths(-1);
+        endDate = DateTime.Now;
+        filteredEntries = allEntries;
+        CalculateStats();
+    }
+
+    void CalculateStats()
+    {
+        TotalEntries = filteredEntries.Count;
+
+        // Mood Distribution - Using actual PrimaryMood from database
+        var moodGroups = filteredEntries
+            .Where(e => e.PrimaryMood != null)
+            .GroupBy(e => e.PrimaryMood)
+            .Select(g => new MoodStat
+            {
+                Name = g.Key.Name,
+                Emoji = g.Key.Emoji,
+                ColorCode = g.Key.ColorCode,
+                Count = g.Count(),
+                Percentage = TotalEntries > 0 ? (int)((g.Count() / (double)TotalEntries) * 100) : 0
+            })
+            .OrderByDescending(m => m.Count)
+            .ToList();
+
+        MoodStats = moodGroups;
+
+        // Most Frequent Mood
+        var topMoodGroup = filteredEntries
+            .Where(e => e.PrimaryMood != null)
+            .GroupBy(e => e.PrimaryMood)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
+
+        if (topMoodGroup != null)
+        {
+            MostFrequentMood = topMoodGroup.Key;
+            MostFrequentMoodCount = topMoodGroup.Count();
+        }
+
+        // Category Breakdown - Group by mood category
+        CategoryBreakdown = filteredEntries
+            .Where(e => e.PrimaryMood != null)
+            .GroupBy(e => e.PrimaryMood.Category)
+            .Select(g => new CategoryStat
+            {
+                Name = g.Key,
+                Count = g.Count(),
+                Percentage = TotalEntries > 0 ? (int)((g.Count() / (double)TotalEntries) * 100) : 0,
+                Color = GetCategoryColor(g.Key)
+            })
+            .OrderByDescending(c => c.Count)
+            .ToList();
+
+        // Streaks
+        CalculateStreaks();
+
+        // Tags from database
+        CalculateTagStats();
+
+        // Word Count
+        CalculateWordStats();
+
+        // Missed Days
+        CalculateMissedDays();
+    }
+
+    void CalculateStreaks()
+    {
+        var dates = filteredEntries.Select(e => e.CreatedAt.Date).Distinct().OrderBy(d => d).ToList();
+        
+        CurrentStreak = 0;
+        LongestStreak = 0;
+        int tempStreak = 0;
+
+        for (int i = 0; i < dates.Count; i++)
+        {
+            if (i == 0 || dates[i] == dates[i - 1].AddDays(1))
+            {
+                tempStreak++;
+            }
+            else
+            {
+                LongestStreak = Math.Max(LongestStreak, tempStreak);
+                tempStreak = 1;
+            }
+        }
+
+        LongestStreak = Math.Max(LongestStreak, tempStreak);
+
+        // Current streak - check from today backwards
+        if (dates.Any() && dates.Last() >= DateTime.Today.AddDays(-1))
+        {
+            for (int i = dates.Count - 1; i >= 0; i--)
+            {
+                if (i == dates.Count - 1 || dates[i] == dates[i + 1].AddDays(-1))
+                {
+                    CurrentStreak++;
+                }
+                else
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    void CalculateTagStats()
+    {
+        // Get tags from actual journal entries
+        var tagCounts = filteredEntries
+            .SelectMany(e => e.Tags ?? new List<Tag>())
+            .GroupBy(t => t.Name)
+            .Select(g => new TagStat
+            {
+                Name = g.Key,
+                Count = g.Count(),
+                Percentage = 0
+            })
+            .OrderByDescending(t => t.Count)
+            .Take(10)
+            .ToList();
+
+        var maxCount = tagCounts.Any() ? tagCounts.Max(t => t.Count) : 1;
+        foreach (var tag in tagCounts)
+        {
+            tag.Percentage = (int)((tag.Count / (double)maxCount) * 100);
+        }
+
+        TopTags = tagCounts;
+    }
+
+    void CalculateWordStats()
+    {
+        var wordCounts = filteredEntries
+            .Select(e => e.Content.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length)
+            .ToList();
+        
+        if (wordCounts.Any())
+        {
+            TotalWordCount = wordCounts.Sum();
+            AverageWordCount = (int)wordCounts.Average();
+            LongestEntryWords = wordCounts.Max();
+            ShortestEntryWords = wordCounts.Min();
+        }
+    }
+
+    void CalculateMissedDays()
+    {
+        if (!filteredEntries.Any()) return;
+
+        var entryDates = filteredEntries.Select(e => e.CreatedAt.Date).Distinct().ToHashSet();
+        var start = startDate.Date;
+        var end = endDate.Date;
+
+        MissedDays = 0;
+        for (var date = start; date <= end; date = date.AddDays(1))
+        {
+            if (!entryDates.Contains(date))
+            {
+                MissedDays++;
+            }
+        }
+    }
+
+    string GetCategoryColor(string category)
+    {
+        return category switch
+        {
+            "Positive" => "linear-gradient(135deg, #10b981, #34d399)",
+            "Negative" => "linear-gradient(135deg, #ef4444, #f87171)",
+            "Neutral" => "linear-gradient(135deg, #6b7280, #9ca3af)",
+            _ => "linear-gradient(135deg, #064e3b, #10b981)"
+        };
+    }
+
+    class MoodStat
+    {
+        public string Name { get; set; } = "";
+        public string Emoji { get; set; } = "";
+        public string ColorCode { get; set; } = "";
+        public int Count { get; set; }
+        public int Percentage { get; set; }
+    }
+
+    class TagStat
+    {
+        public string Name { get; set; } = "";
+        public int Count { get; set; }
+        public int Percentage { get; set; }
+    }
+
+    class CategoryStat
+    {
+        public string Name { get; set; } = "";
+        public int Count { get; set; }
+        public int Percentage { get; set; }
+        public string Color { get; set; } = "";
+    }
+}

@@ -1,0 +1,1146 @@
+@page "/register"
+@inject JournalDbContext Db
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<div class="register-page">
+    <!-- Animated Background -->
+    <div class="animated-bg">
+        <div class="bubble bubble-1"></div>
+        <div class="bubble bubble-2"></div>
+        <div class="bubble bubble-3"></div>
+        <div class="bubble bubble-4"></div>
+        <div class="bubble bubble-5"></div>
+        <div class="gradient-orb orb-1"></div>
+        <div class="gradient-orb orb-2"></div>
+        <div class="gradient-orb orb-3"></div>
+    </div>
+
+    <div class="register-container">
+        <div class="register-card">
+            <div class="register-header">
+                <div class="logo">
+                    <span class="logo-icon">📘</span>
+                    <span class="logo-text">Personal Journal</span>
+                </div>
+                <h1 class="register-title">Create Account</h1>
+                <p class="register-subtitle">Start your journaling journey today</p>
+            </div>
+
+            <div class="register-form">
+                <div class="form-group">
+                    <label class="form-label">Username</label>
+                    <div class="input-wrapper @(usernameFocused ? "focused" : "")">
+                        <span class="input-icon">👤</span>
+                        <input type="text" 
+                               class="form-input" 
+                               placeholder="Choose a username" 
+                               @bind="username"
+                               @onfocus="() => usernameFocused = true"
+                               @onblur="() => { usernameFocused = false; ValidateUsername(); }"
+                               @oninput="OnUsernameInput" />
+                        @if (!string.IsNullOrEmpty(username))
+                        {
+                            <span class="validation-icon">
+                                @(isUsernameValid ? "✓" : "✕")
+                            </span>
+                        }
+                    </div>
+                    @if (usernameError != "")
+                    {
+                        <span class="field-error">@usernameError</span>
+                    }
+                    else if (isUsernameValid && !string.IsNullOrEmpty(username))
+                    {
+                        <span class="field-success">✓ Username available</span>
+                    }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Email Address</label>
+                    <div class="input-wrapper @(emailFocused ? "focused" : "")">
+                        <span class="input-icon">📧</span>
+                        <input type="email" 
+                               class="form-input" 
+                               placeholder="Enter your email" 
+                               @bind="email"
+                               @onfocus="() => emailFocused = true"
+                               @onblur="() => { emailFocused = false; ValidateEmail(); }" />
+                        @if (!string.IsNullOrEmpty(email))
+                        {
+                            <span class="validation-icon">
+                                @(isEmailValid ? "✓" : "✕")
+                            </span>
+                        }
+                    </div>
+                    @if (emailError != "")
+                    {
+                        <span class="field-error">@emailError</span>
+                    }
+                    else if (isEmailValid && !string.IsNullOrEmpty(email))
+                    {
+                        <span class="field-success">✓ Valid email</span>
+                    }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <div class="input-wrapper @(passwordFocused ? "focused" : "")">
+                        <span class="input-icon">🔒</span>
+                        <input type="@(showPassword ? "text" : "password")" 
+                               class="form-input" 
+                               placeholder="Create a strong password" 
+                               @bind="password"
+                               @onfocus="() => passwordFocused = true"
+                               @onblur="() => passwordFocused = false"
+                               @oninput="OnPasswordInput" />
+                        <button class="toggle-password" 
+                                type="button"
+                                @onclick="TogglePasswordVisibility">
+                            @(showPassword ? "👁️" : "👁️‍🗨️")
+                        </button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(password))
+                    {
+                        <div class="password-strength">
+                            <div class="strength-bar">
+                                <div class="strength-fill strength-@GetPasswordStrength()" 
+                                     style="width: @GetPasswordStrengthPercentage()%"></div>
+                            </div>
+                            <span class="strength-text">@GetPasswordStrengthText()</span>
+                        </div>
+                        <div class="password-requirements">
+                            <div class="requirement @(password.Length >= 8 ? "met" : "")">
+                                <span class="req-icon">@(password.Length >= 8 ? "✓" : "○")</span>
+                                At least 8 characters
+                            </div>
+                            <div class="requirement @(HasUpperCase(password) ? "met" : "")">
+                                <span class="req-icon">@(HasUpperCase(password) ? "✓" : "○")</span>
+                                One uppercase letter
+                            </div>
+                            <div class="requirement @(HasLowerCase(password) ? "met" : "")">
+                                <span class="req-icon">@(HasLowerCase(password) ? "✓" : "○")</span>
+                                One lowercase letter
+                            </div>
+                            <div class="requirement @(HasNumber(password) ? "met" : "")">
+                                <span class="req-icon">@(HasNumber(password) ? "✓" : "○")</span>
+                                One number
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Confirm Password</label>
+                    <div class="input-wrapper @(confirmPasswordFocused ? "focused" : "")">
+                        <span class="input-icon">🔐</span>
+                        <input type="@(showConfirmPassword ? "text" : "password")" 
+                               class="form-input" 
+                               placeholder="Confirm your password" 
+                               @bind="confirmPassword"
+                               @onfocus="() => confirmPasswordFocused = true"
+                               @onblur="() => { confirmPasswordFocused = false; ValidateConfirmPassword(); }" />
+                        <button class="toggle-password" 
+                                type="button"
+                                @onclick="ToggleConfirmPasswordVisibility">
+                            @(showConfirmPassword ? "👁️" : "👁️‍🗨️")
+                        </button>
+                    </div>
+                    @if (confirmPasswordError != "")
+                    {
+                        <span class="field-error">@confirmPasswordError</span>
+                    }
+                    else if (!string.IsNullOrEmpty(confirmPassword) && password == confirmPassword)
+                    {
+                        <span class="field-success">✓ Passwords match</span>
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="error-message">
+                        <span class="error-icon">⚠️</span>
+                        <span>@error</span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(successMessage))
+                {
+                    <div class="success-message">
+                        <span class="success-icon">✓</span>
+                        <span>@successMessage</span>
+                    </div>
+                }
+
+                <button class="register-btn @(isLoading ? "loading" : "")" 
+                        @onclick="HandleRegister" 
+                        disabled="@(isLoading || !IsFormValid())">
+                    @if (isLoading)
+                    {
+                        <span class="spinner"></span>
+                        <span>Creating Account...</span>
+                    }
+                    else
+                    {
+                        <span>Create Account</span>
+                        <span class="btn-arrow">→</span>
+                    }
+                </button>
+
+                <div class="register-footer">
+                    <p class="login-link">
+                        Already have an account? 
+                        <a href="/login">Sign in</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <button class="theme-toggle" @onclick="ToggleTheme" title="Toggle theme">
+            <span class="theme-icon">@(isDark ? "☀️" : "🌙")</span>
+        </button>
+    </div>
+
+    <!-- Particle Effect -->
+    <canvas id="particles" class="particles-canvas"></canvas>
+</div>
+
+<style>
+    :root {
+        --bg: #f6f8fb;
+        --card: #ffffff;
+        --text: #111827;
+        --muted: #6b7280;
+        --accent: #064e3b;
+        --accent-light: #10b981;
+        --border: #e5e7eb;
+        --hover: #f3f4f6;
+        --error: #ef4444;
+        --error-bg: #fee2e2;
+        --success: #10b981;
+        --success-bg: #d1fae5;
+    }
+
+    [data-theme="dark"] {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #10b981;
+        --accent-light: #34d399;
+        --border: #334155;
+        --hover: #334155;
+        --error: #f87171;
+        --error-bg: #7f1d1d;
+        --success: #34d399;
+        --success-bg: #064e3b;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        background: var(--bg);
+        color: var(--text);
+        transition: background 0.3s, color 0.3s;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+
+    .register-page {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+        position: relative;
+        overflow: hidden;
+    }
+
+    /* Animated Background */
+    .animated-bg {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+    }
+
+    .bubble {
+        position: absolute;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(5px);
+    }
+
+    .bubble-1 {
+        width: 80px;
+        height: 80px;
+        top: 10%;
+        left: 10%;
+        animation: float 6s ease-in-out infinite;
+    }
+
+    .bubble-2 {
+        width: 120px;
+        height: 120px;
+        top: 60%;
+        left: 80%;
+        animation: float 8s ease-in-out infinite 1s;
+    }
+
+    .bubble-3 {
+        width: 60px;
+        height: 60px;
+        top: 80%;
+        left: 20%;
+        animation: float 7s ease-in-out infinite 2s;
+    }
+
+    .bubble-4 {
+        width: 100px;
+        height: 100px;
+        top: 20%;
+        left: 70%;
+        animation: float 9s ease-in-out infinite 3s;
+    }
+
+    .bubble-5 {
+        width: 70px;
+        height: 70px;
+        top: 40%;
+        left: 5%;
+        animation: float 5s ease-in-out infinite 1.5s;
+    }
+
+    .gradient-orb {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(60px);
+        opacity: 0.3;
+    }
+
+    .orb-1 {
+        width: 400px;
+        height: 400px;
+        background: linear-gradient(45deg, #10b981, #34d399);
+        top: -200px;
+        right: -200px;
+        animation: rotate 20s linear infinite;
+    }
+
+    .orb-2 {
+        width: 300px;
+        height: 300px;
+        background: linear-gradient(225deg, #064e3b, #047857);
+        bottom: -150px;
+        left: -150px;
+        animation: rotate 15s linear infinite reverse;
+    }
+
+    .orb-3 {
+        width: 250px;
+        height: 250px;
+        background: linear-gradient(135deg, #059669, #10b981);
+        top: 50%;
+        left: 50%;
+        animation: pulse 10s ease-in-out infinite;
+    }
+
+    @@keyframes float {
+        0%, 100% { transform: translateY(0px) translateX(0px); }
+        33% { transform: translateY(-30px) translateX(20px); }
+        66% { transform: translateY(20px) translateX(-20px); }
+    }
+
+    @@keyframes rotate {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+
+    @@keyframes pulse {
+        0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.3; }
+        50% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.5; }
+    }
+
+    .particles-canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    .register-container {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 500px;
+    }
+
+    .register-card {
+        background: var(--card);
+        border-radius: 24px;
+        padding: 2.5rem;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        animation: slideUp 0.6s ease;
+        backdrop-filter: blur(10px);
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+
+    @@keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateY(40px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .register-header {
+        text-align: center;
+        margin-bottom: 2rem;
+    }
+
+    .logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    .logo-icon {
+        font-size: 2.5rem;
+        animation: bounce 2s ease-in-out infinite;
+    }
+
+    @@keyframes bounce {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        25% { transform: translateY(-10px) rotate(-5deg); }
+        75% { transform: translateY(-10px) rotate(5deg); }
+    }
+
+    .logo-text {
+        font-size: 1.5rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--accent), var(--accent-light));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .register-title {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 0.5rem;
+        animation: fadeIn 0.8s ease 0.2s backwards;
+    }
+
+    .register-subtitle {
+        color: var(--muted);
+        font-size: 1rem;
+        animation: fadeIn 0.8s ease 0.3s backwards;
+    }
+
+    @@keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .register-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        animation: fadeIn 0.8s ease 0.4s backwards;
+    }
+
+    .form-label {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: var(--text);
+    }
+
+    .input-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+        transition: all 0.3s;
+    }
+
+    .input-wrapper.focused {
+        transform: translateY(-2px);
+    }
+
+    .input-icon {
+        position: absolute;
+        left: 1rem;
+        font-size: 1.25rem;
+        pointer-events: none;
+        transition: transform 0.3s;
+    }
+
+    .input-wrapper.focused .input-icon {
+        transform: scale(1.2);
+    }
+
+    .form-input {
+        width: 100%;
+        padding: 0.875rem 3rem 0.875rem 3rem;
+        border: 2px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 1rem;
+        transition: all 0.3s;
+    }
+
+    .form-input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px rgba(6, 78, 59, 0.1);
+    }
+
+    .validation-icon,
+    .toggle-password {
+        position: absolute;
+        right: 1rem;
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 1.25rem;
+        padding: 0.5rem;
+        transition: all 0.2s;
+    }
+
+    .validation-icon {
+        pointer-events: none;
+    }
+
+    .toggle-password:hover {
+        transform: scale(1.2);
+        color: var(--text);
+    }
+
+    .field-error,
+    .field-success {
+        font-size: 0.8rem;
+        margin-top: 0.25rem;
+        animation: slideDown 0.3s ease;
+    }
+
+    .field-error {
+        color: var(--error);
+    }
+
+    .field-success {
+        color: var(--success);
+    }
+
+    @@keyframes slideDown {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .password-strength {
+        margin-top: 0.5rem;
+        animation: slideDown 0.3s ease;
+    }
+
+    .strength-bar {
+        height: 4px;
+        background: var(--border);
+        border-radius: 2px;
+        overflow: hidden;
+        margin-bottom: 0.25rem;
+    }
+
+    .strength-fill {
+        height: 100%;
+        transition: all 0.3s;
+    }
+
+    .strength-weak { background: #ef4444; }
+    .strength-medium { background: #f59e0b; }
+    .strength-strong { background: #10b981; }
+
+    .strength-text {
+        font-size: 0.8rem;
+        color: var(--muted);
+    }
+
+    .password-requirements {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    .requirement {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+        color: var(--muted);
+        transition: all 0.3s;
+    }
+
+    .requirement.met {
+        color: var(--success);
+    }
+
+    .req-icon {
+        font-weight: 700;
+    }
+
+    .error-message,
+    .success-message {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.875rem 1rem;
+        border-radius: 12px;
+        font-weight: 500;
+        animation: shake 0.4s ease;
+    }
+
+    .error-message {
+        background: var(--error-bg);
+        border: 1px solid var(--error);
+        color: var(--error);
+    }
+
+    .success-message {
+        background: var(--success-bg);
+        border: 1px solid var(--success);
+        color: var(--success);
+    }
+
+    @@keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+        20%, 40%, 60%, 80% { transform: translateX(5px); }
+    }
+
+    .error-icon,
+    .success-icon {
+        font-size: 1.25rem;
+    }
+
+    .register-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 1rem;
+        background: linear-gradient(135deg, var(--accent), var(--accent-light));
+        color: white;
+        border: none;
+        border-radius: 12px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-top: 0.5rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .register-btn::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 0;
+        height: 0;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.3);
+        transform: translate(-50%, -50%);
+        transition: width 0.6s, height 0.6s;
+    }
+
+    .register-btn:hover:not(:disabled)::before {
+        width: 300px;
+        height: 300px;
+    }
+
+    .register-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 16px rgba(6, 78, 59, 0.3);
+    }
+
+    .register-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .btn-arrow {
+        font-size: 1.25rem;
+        transition: transform 0.3s;
+    }
+
+    .register-btn:hover:not(:disabled) .btn-arrow {
+        transform: translateX(5px);
+    }
+
+    .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-top-color: white;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @@keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    .register-footer {
+        text-align: center;
+        margin-top: 1.5rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--border);
+        animation: fadeIn 0.8s ease 0.6s backwards;
+    }
+
+    .login-link {
+        color: var(--muted);
+        font-size: 0.9rem;
+    }
+
+    .login-link a {
+        color: var(--accent);
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.2s;
+        position: relative;
+    }
+
+    .login-link a::after {
+        content: '';
+        position: absolute;
+        bottom: -2px;
+        left: 0;
+        width: 0;
+        height: 2px;
+        background: var(--accent);
+        transition: width 0.3s;
+    }
+
+    .login-link a:hover {
+        color: var(--accent-light);
+    }
+
+    .login-link a:hover::after {
+        width: 100%;
+    }
+
+    .theme-toggle {
+        position: absolute;
+        top: -4rem;
+        right: 0;
+        background: rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(10px);
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        color: white;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: fadeIn 0.8s ease 0.8s backwards;
+    }
+
+    .theme-toggle:hover {
+        background: rgba(255, 255, 255, 0.3);
+        transform: rotate(180deg) scale(1.1);
+    }
+
+    .theme-icon {
+        font-size: 1.5rem;
+    }
+
+    @@media (max-width: 768px) {
+        .register-page {
+            padding: 1rem;
+        }
+
+        .register-card {
+            padding: 2rem 1.5rem;
+            max-height: 85vh;
+        }
+
+        .register-title {
+            font-size: 1.75rem;
+        }
+
+        .theme-toggle {
+            top: 1rem;
+            right: 1rem;
+        }
+
+        .bubble { display: none; }
+
+        .password-requirements {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<script>
+    window.initParticles = function() {
+        const canvas = document.getElementById('particles');
+        if (!canvas) return;
+        
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const particles = [];
+        const particleCount = 50;
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 3 + 1;
+                this.speedX = Math.random() * 2 - 1;
+                this.speedY = Math.random() * 2 - 1;
+                this.opacity = Math.random() * 0.5 + 0.2;
+            }
+
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+
+                if (this.x > canvas.width) this.x = 0;
+                if (this.x < 0) this.x = canvas.width;
+                if (this.y > canvas.height) this.y = 0;
+                if (this.y < 0) this.y = canvas.height;
+            }
+
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        for (let i = 0; i < particleCount; i++) {
+            particles.push(new Particle());
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            particles.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+
+            particles.forEach((p1, i) => {
+                particles.slice(i + 1).forEach(p2 => {
+                    const dx = p1.x - p2.x;
+                    const dy = p1.y - p2.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < 100) {
+                        ctx.strokeStyle = `rgba(255, 255, 255, ${0.2 * (1 - distance / 100)})`;
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                });
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    };
+</script>
+
+@code {
+    private string username = "";
+    private string email = "";
+    private string password = "";
+    private string confirmPassword = "";
+    private string error = "";
+    private string successMessage = "";
+    private string usernameError = "";
+    private string emailError = "";
+    private string confirmPasswordError = "";
+    
+    private bool isLoading = false;
+    private bool showPassword = false;
+    private bool showConfirmPassword = false;
+    private bool isDark = false;
+    private bool hasRendered = false;
+    
+    private bool usernameFocused = false;
+    private bool emailFocused = false;
+    private bool passwordFocused = false;
+    private bool confirmPasswordFocused = false;
+    
+    private bool isUsernameValid = false;
+    private bool isEmailValid = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            hasRendered = true;
+            try
+            {
+                var theme = await JS.InvokeAsync<string>("themeManager.init");
+                isDark = theme == "dark";
+                await JS.InvokeVoidAsync("initParticles");
+                StateHasChanged();
+            }
+            catch
+            {
+                isDark = false;
+            }
+        }
+    }
+
+    async Task ToggleTheme()
+    {
+        if (!hasRendered) return;
+        try
+        {
+            var newTheme = await JS.InvokeAsync<string>("themeManager.toggle");
+            isDark = newTheme == "dark";
+        }
+        catch
+        {
+            isDark = !isDark;
+        }
+    }
+
+    void TogglePasswordVisibility() => showPassword = !showPassword;
+    void ToggleConfirmPasswordVisibility() => showConfirmPassword = !showConfirmPassword;
+
+    void OnUsernameInput(ChangeEventArgs e)
+    {
+        username = e.Value?.ToString() ?? "";
+        ValidateUsername();
+    }
+
+    void OnPasswordInput(ChangeEventArgs e)
+    {
+        password = e.Value?.ToString() ?? "";
+        if (!string.IsNullOrEmpty(confirmPassword))
+        {
+            ValidateConfirmPassword();
+        }
+    }
+
+    void ValidateUsername()
+    {
+        usernameError = "";
+        isUsernameValid = false;
+
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            return;
+        }
+
+        if (username.Length < 3)
+        {
+            usernameError = "Username must be at least 3 characters";
+            return;
+        }
+
+        if (username.Length > 20)
+        {
+            usernameError = "Username must be less than 20 characters";
+            return;
+        }
+
+        if (!System.Text.RegularExpressions.Regex.IsMatch(username, @"^[a-zA-Z0-9_]+$"))
+        {
+            usernameError = "Username can only contain letters, numbers, and underscores";
+            return;
+        }
+
+        // Check if username exists in database
+        var existingUser = Db.Users.FirstOrDefault(u => u.Username == username);
+        if (existingUser != null)
+        {
+            usernameError = "Username already taken";
+            return;
+        }
+
+        isUsernameValid = true;
+    }
+
+    void ValidateEmail()
+    {
+        emailError = "";
+        isEmailValid = false;
+
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return;
+        }
+
+        if (!System.Text.RegularExpressions.Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+        {
+            emailError = "Please enter a valid email address";
+            return;
+        }
+
+        // Check if email exists in database
+        var existingUser = Db.Users.FirstOrDefault(u => u.Email == email);
+        if (existingUser != null)
+        {
+            emailError = "Email already registered";
+            return;
+        }
+
+        isEmailValid = true;
+    }
+
+    void ValidateConfirmPassword()
+    {
+        confirmPasswordError = "";
+
+        if (string.IsNullOrWhiteSpace(confirmPassword))
+        {
+            return;
+        }
+
+        if (password != confirmPassword)
+        {
+            confirmPasswordError = "Passwords do not match";
+            return;
+        }
+    }
+
+    bool IsFormValid()
+    {
+        return isUsernameValid && 
+               isEmailValid && 
+               !string.IsNullOrEmpty(password) && 
+               password == confirmPassword && 
+               password.Length >= 8 &&
+               HasUpperCase(password) &&
+               HasLowerCase(password) &&
+               HasNumber(password);
+    }
+
+    string GetPasswordStrength()
+    {
+        if (password.Length < 6) return "weak";
+        if (password.Length < 10 || !HasUpperCase(password) || !HasLowerCase(password) || !HasNumber(password)) return "medium";
+        return "strong";
+    }
+
+    int GetPasswordStrengthPercentage()
+    {
+        var strength = GetPasswordStrength();
+        return strength switch
+        {
+            "weak" => 33,
+            "medium" => 66,
+            "strong" => 100,
+            _ => 0
+        };
+    }
+
+    string GetPasswordStrengthText()
+    {
+        return GetPasswordStrength() switch
+        {
+            "weak" => "Weak password",
+            "medium" => "Medium strength",
+            "strong" => "Strong password",
+            _ => ""
+        };
+    }
+
+    bool HasUpperCase(string str) => str.Any(char.IsUpper);
+    bool HasLowerCase(string str) => str.Any(char.IsLower);
+    bool HasNumber(string str) => str.Any(char.IsDigit);
+
+    async Task HandleRegister()
+    {
+        error = "";
+        successMessage = "";
+
+        // Final validation
+        ValidateUsername();
+        ValidateEmail();
+        ValidateConfirmPassword();
+
+        if (!IsFormValid())
+        {
+            error = "Please fix all errors before submitting";
+            return;
+        }
+
+        isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            // Hash the password (simple example - use proper hashing in production like BCrypt)
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(password);
+
+            // Create new user
+            var newUser = new User
+            {
+                Username = username,
+                Email = email,
+                PasswordHash = passwordHash,
+                CreatedAt = DateTime.Now
+            };
+
+            Db.Users.Add(newUser);
+            await Db.SaveChangesAsync();
+
+            successMessage = "Account created successfully! Redirecting to login...";
+            StateHasChanged();
+            
+            await Task.Delay(2000);
+            Nav.NavigateTo("/login");
+        }
+        catch (Exception ex)
+        {
+            error = "An error occurred while creating your account. Please try again.";
+            Console.WriteLine($"Registration error: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+}

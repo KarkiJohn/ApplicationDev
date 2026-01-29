@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Analytics | Personal Journal</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --primary:#00c9ff;
+      --secondary:#92fe9d;
+      --bg:#f6f8fc;
+      --card:rgba(255,255,255,.9);
+      --border:rgba(0,0,0,.06);
+      --text:#1f2937;
+      --muted:#6b7280;
+      --shadow:0 20px 40px rgba(0,0,0,.08);
+    }
+
+    body{
+      margin:0;
+      font-family:Inter,sans-serif;
+      background:linear-gradient(180deg,#f9fbff,#eef2f7);
+      color:var(--text);
+    }
+
+    .container{
+      max-width:1200px;
+      margin:50px auto;
+      padding:0 20px;
+    }
+
+    h1{text-align:center;font-size:2.4rem}
+
+    .filters{
+      display:flex;
+      justify-content:center;
+      gap:15px;
+      margin:30px 0;
+    }
+
+    input[type="date"]{
+      padding:10px 14px;
+      border-radius:10px;
+      border:1px solid var(--border);
+    }
+
+    .stats{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+      gap:22px;
+      margin-top:30px;
+    }
+
+    .stat{
+      background:var(--card);
+      border-radius:22px;
+      padding:26px;
+      text-align:center;
+      box-shadow:var(--shadow);
+    }
+
+    .stat h2{margin:0;font-size:2rem}
+    .stat p{margin-top:6px;color:var(--muted)}
+
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(400px,1fr));
+      gap:30px;
+      margin-top:50px;
+    }
+
+    .card{
+      background:var(--card);
+      border-radius:24px;
+      padding:24px;
+      box-shadow:var(--shadow);
+    }
+
+    canvas{max-height:320px}
+  </style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+<div id="navbar"></div>
+
+<div class="container">
+  <h1>📊 Journal Analytics</h1>
+
+  <!-- DATE FILTER -->
+  <div class="filters">
+    <input type="date" id="fromDate">
+    <input type="date" id="toDate">
+    <button onclick="loadAnalytics()">Apply</button>
+  </div>
+
+  <!-- STREAK STATS -->
+  <div class="stats">
+    <div class="stat">
+      <h2 id="currentStreak">0</h2>
+      <p>Current Streak 🔥</p>
+    </div>
+    <div class="stat">
+      <h2 id="longestStreak">0</h2>
+      <p>Longest Streak 🏆</p>
+    </div>
+    <div class="stat">
+      <h2 id="missedDays">0</h2>
+      <p>Missed Days ❌</p>
+    </div>
+    <div class="stat">
+      <h2 id="mostMood">—</h2>
+      <p>Most Frequent Mood 😊</p>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="grid">
+    <div class="card">
+      <h3>Mood Distribution</h3>
+      <canvas id="moodChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h3>Most Used Tags</h3>
+      <canvas id="tagChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h3>Category Breakdown</h3>
+      <canvas id="categoryChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h3>Word Count Trend</h3>
+      <canvas id="wordChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* NAVBAR */
+  fetch("navbar.html")
+          .then(r=>r.text())
+          .then(t=>document.getElementById("navbar").innerHTML=t);
+
+  /* GLOBAL */
+  let entries=[];
+  let charts=[];
+
+  /* LOAD DATA */
+  async function loadAnalytics(){
+    const res = await fetch("/api/journal",{credentials:"include"});
+    entries = await res.json();
+
+    const from = fromDate.value ? new Date(fromDate.value) : null;
+    const to = toDate.value ? new Date(toDate.value) : null;
+
+    const filtered = entries.filter(e=>{
+      const d=new Date(e.createdAt);
+      return (!from || d>=from) && (!to || d<=to);
+    });
+
+    buildStats(filtered);
+    buildCharts(filtered);
+  }
+
+  /* STATS */
+  function buildStats(data){
+    const dates = [...new Set(data.map(e=>e.createdAt.split("T")[0]))].sort();
+    let streak=0,maxStreak=0;
+    let prev=null;
+
+    dates.forEach(d=>{
+      if(!prev || (new Date(d)-new Date(prev))===86400000){
+        streak++;
+        maxStreak=Math.max(maxStreak,streak);
+      }else streak=1;
+      prev=d;
+    });
+
+    currentStreak.innerText=streak;
+    longestStreak.innerText=maxStreak;
+
+    const allDates = new Set(dates);
+    let missed=0;
+    if(dates.length){
+      let start=new Date(dates[0]);
+      let end=new Date(dates[dates.length-1]);
+      for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+        if(!allDates.has(d.toISOString().split("T")[0])) missed++;
+      }
+    }
+    missedDays.innerText=missed;
+
+    const moodCount={};
+    data.forEach(e=>{
+      moodCount[e.primaryMood.name]=(moodCount[e.primaryMood.name]||0)+1;
+    });
+    const top=Object.entries(moodCount).sort((a,b)=>b[1]-a[1])[0];
+    mostMood.innerText=top?top[0]:"—";
+  }
+
+  /* CHARTS */
+  function resetCharts(){
+    charts.forEach(c=>c.destroy());
+    charts=[];
+  }
+
+  function buildCharts(data){
+    resetCharts();
+
+    /* Mood Distribution */
+    const moodType={Positive:0,Neutral:0,Negative:0};
+    data.forEach(e=>moodType[e.primaryMood.category]++);
+    charts.push(new Chart(moodChart,{
+      type:"pie",
+      data:{
+        labels:Object.keys(moodType),
+        datasets:[{data:Object.values(moodType),backgroundColor:["#22c55e","#facc15","#ef4444"]}]
+      }
+    }));
+
+    /* Tags */
+    const tagCount={};
+    data.forEach(e=>e.tags?.forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+    charts.push(new Chart(tagChart,{
+      type:"bar",
+      data:{
+        labels:Object.keys(tagCount),
+        datasets:[{data:Object.values(tagCount),backgroundColor:"#00c9ff"}]
+      }
+    }));
+
+    /* Categories */
+    const catCount={};
+    data.forEach(e=>catCount[e.category]=(catCount[e.category]||0)+1);
+    charts.push(new Chart(categoryChart,{
+      type:"doughnut",
+      data:{
+        labels:Object.keys(catCount),
+        datasets:[{data:Object.values(catCount),backgroundColor:["#60a5fa","#34d399","#f472b6"]}]
+      }
+    }));
+
+    /* Word Count */
+    const labels=data.map(e=>new Date(e.createdAt).toLocaleDateString());
+    const words=data.map(e=>e.content.split(" ").length);
+    charts.push(new Chart(wordChart,{
+      type:"line",
+      data:{
+        labels,
+        datasets:[{data:words,label:"Words per Entry",borderColor:"#6366f1",fill:false}]
+      }
+    }));
+  }
+
+  /* INIT */
+  loadAnalytics();
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+.
+├── _Imports.razor
+├── App.razor
+├── appsettings.Development.json
+├── appsettings.json
+├── Controllers
+│   ├── AuthController.cs
+│   └── JournalController.cs
+├── Data
+│   └── JournalDbContext.cs
+├── histructure.txt
+├── journal.db
+├── journal.db-shm
+├── journal.db-wal
+├── journal.sqbpro
+├── Migrations
+│   ├── 20260119095840_InitialCreate.cs
+│   ├── 20260119095840_InitialCreate.Designer.cs
+│   └── JournalDbContextModelSnapshot.cs
+├── Models
+│   ├── ErrorViewModel.cs
+│   ├── JournalEntry.cs
+│   ├── Mood.cs
+│   ├── Tag.cs
+│   ├── User.cs
+│   └── ViewModels
+│       ├── CreateJournalEntryRequest.cs
+│       ├── LoginViewModel.cs
+│       └── RegisterViewModel.cs
+├── package-lock.json
+├── pages
+│   ├── _Host.cshtml
+│   ├── Analytics.razor
+│   ├── Analytics.razor.css
+│   ├── Calendar.razor
+│   ├── Dashboard.razor
+│   ├── Index.razor
+│   ├── Journal.razor
+│   ├── Login.razor
+│   ├── Register.razor
+│   └── Timeline.razor
+├── personal_Journel.csproj
+├── Program.cs
+├── Properties
+│   └── launchSettings.json
+├── RedirectToLogin.razor
+├── Shared
+│   ├── MainLayout.razor
+│   ├── MainLayout.razor.css
+│   ├── NavBar.razor
+│   └── NavBar.razor.css
+├── structure.txt
+└── wwwroot
+    ├── analytics.html
+    ├── calendar.html
+    ├── css
+    │   ├── analytics-ui.css
+    │   └── calendar.css
+    ├── dashboard.html
+    ├── images
+    ├── index.html
+    ├── journal.html
+    ├── js
+    │   ├── auth.js
+    │   └── theme.js
+    ├── login.html
+    ├── navbar.html
+    ├── register.html
+    ├── site.css
+    └── timeline.html
+
+13 directories, 57 files

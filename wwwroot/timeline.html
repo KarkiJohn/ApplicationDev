@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Timeline | Personal Journal</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --primary:#00c9ff;
+  --secondary:#92fe9d;
+  --card:rgba(255,255,255,.9);
+  --border:rgba(0,0,0,.06);
+  --text:#1f2937;
+  --muted:#6b7280;
+  --shadow:0 20px 40px rgba(0,0,0,.08);
+}
+
+body{
+  margin:0;
+  font-family:Inter,sans-serif;
+  background:linear-gradient(180deg,#f9fbff,#eef2f7);
+  color:var(--text);
+}
+
+/* Layout */
+.container{
+  max-width:1000px;
+  margin:40px auto;
+  padding:0 20px;
+}
+
+.back{
+  color:#2563eb;
+  cursor:pointer;
+  margin-bottom:20px;
+  display:inline-block;
+}
+
+h1{
+  font-size:2.2rem;
+  margin-bottom:30px;
+}
+
+/* Filters */
+.filters{
+  background:var(--card);
+  padding:20px;
+  border-radius:20px;
+  box-shadow:var(--shadow);
+  display:grid;
+  grid-template-columns:2fr 1fr 1fr auto;
+  gap:15px;
+  margin-bottom:40px;
+}
+
+.filters input,
+.filters select{
+  padding:12px;
+  border-radius:12px;
+  border:1px solid var(--border);
+}
+
+/* Timeline */
+.timeline{
+  position:relative;
+  margin-left:20px;
+}
+
+.timeline::before{
+  content:"";
+  position:absolute;
+  left:10px;
+  top:0;
+  bottom:0;
+  width:4px;
+  background:linear-gradient(180deg,var(--primary),var(--secondary));
+  border-radius:4px;
+}
+
+.entry{
+  position:relative;
+  background:var(--card);
+  margin-bottom:30px;
+  margin-left:40px;
+  padding:20px;
+  border-radius:20px;
+  box-shadow:var(--shadow);
+}
+
+.entry::before{
+  content:"";
+  position:absolute;
+  left:-38px;
+  top:22px;
+  width:20px;
+  height:20px;
+  background:white;
+  border:4px solid var(--primary);
+  border-radius:50%;
+}
+
+.entry-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+.entry h3{
+  margin:0;
+}
+
+.entry small{
+  color:var(--muted);
+}
+
+.mood{
+  font-size:1.5rem;
+}
+
+.badge{
+  display:inline-block;
+  padding:5px 12px;
+  border-radius:999px;
+  background:#eef6ff;
+  color:#2563eb;
+  font-size:.75rem;
+  margin-top:8px;
+}
+
+/* Actions */
+.actions{
+  margin-top:12px;
+}
+
+.actions button{
+  border:none;
+  padding:6px 14px;
+  border-radius:999px;
+  cursor:pointer;
+  font-weight:600;
+}
+
+.edit{
+  background:#e0f2fe;
+}
+
+.delete{
+  background:#fee2e2;
+  color:#b91c1c;
+  margin-left:8px;
+}
+
+/* Empty */
+.empty{
+  text-align:center;
+  color:var(--muted);
+  margin-top:60px;
+  font-size:1.1rem;
+}
+</style>
+</head>
+
+<body>
+
+<!-- COMMON NAVBAR -->
+<div id="navbar"></div>
+
+<div class="container">
+
+  <span class="back" onclick="location.href='journal.html'">← Back to Dashboard</span>
+
+  <h1>Timeline & Search 🔍</h1>
+
+  <!-- FILTERS -->
+  <div class="filters">
+    <input id="searchText" placeholder="Search title, content, tags">
+    <input id="filterDate" type="date">
+    <select id="filterMood">
+      <option value="">Filter by mood</option>
+    </select>
+    <button onclick="applyFilters()">Apply</button>
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="timeline" id="timeline"></div>
+
+  <div class="empty" id="emptyState" style="display:none">
+    No entries found matching your criteria ❄️
+  </div>
+
+</div>
+
+<script>
+/* NAVBAR */
+fetch("navbar.html")
+  .then(r=>r.text())
+  .then(t=>{
+    document.getElementById("navbar").innerHTML=t;
+    document.getElementById("nav-timeline")?.classList.add("active");
+  });
+
+let allEntries=[];
+let moods=[];
+
+/* LOAD MOODS */
+async function loadMoods(){
+  const res=await fetch("/api/journal/moods",{credentials:"include"});
+  moods=await res.json();
+
+  moods.forEach(m=>{
+    filterMood.appendChild(new Option(`${m.emoji} ${m.name}`,m.id));
+  });
+}
+
+/* LOAD ENTRIES */
+async function loadEntries(){
+  const res=await fetch("/api/journal",{credentials:"include"});
+  allEntries=await res.json();
+  renderTimeline(allEntries);
+}
+
+/* RENDER */
+function renderTimeline(data){
+  const t=document.getElementById("timeline");
+  t.innerHTML="";
+
+  if(data.length===0){
+    emptyState.style.display="block";
+    return;
+  }
+  emptyState.style.display="none";
+
+  data.forEach(e=>{
+    t.innerHTML+=`
+      <div class="entry">
+        <div class="entry-header">
+          <div>
+            <h3>${e.title}</h3>
+            <small>${new Date(e.createdAt).toLocaleString()}</small>
+          </div>
+          <div class="mood">${e.primaryMood?.emoji||""}</div>
+        </div>
+
+        <p>${e.content}</p>
+
+        <span class="badge">${e.category}</span>
+
+        <div class="actions">
+          <button class="edit" onclick="editEntry(${e.id})">✏️ Edit</button>
+          <button class="delete" onclick="deleteEntry(${e.id})">🗑 Delete</button>
+        </div>
+      </div>
+    `;
+  });
+}
+
+/* FILTERS */
+function applyFilters(){
+  let filtered=[...allEntries];
+
+  const text=searchText.value.toLowerCase();
+  const date=filterDate.value;
+  const mood=filterMood.value;
+
+  if(text){
+    filtered=filtered.filter(e=>
+      e.title.toLowerCase().includes(text) ||
+      e.content.toLowerCase().includes(text) ||
+      e.tags?.some(t=>t.toLowerCase().includes(text))
+    );
+  }
+
+  if(date){
+    filtered=filtered.filter(e=>e.createdAt.startsWith(date));
+  }
+
+  if(mood){
+    filtered=filtered.filter(e=>e.primaryMood?.id==mood);
+  }
+
+  renderTimeline(filtered);
+}
+
+/* EDIT */
+function editEntry(id){
+  localStorage.setItem("editEntryId",id);
+  location.href="journal.html";
+}
+
+/* DELETE */
+async function deleteEntry(id){
+  if(!confirm("Delete this entry?")) return;
+
+  await fetch(`/api/journal/${id}`,{
+    method:"DELETE",
+    credentials:"include"
+  });
+
+  loadEntries();
+}
+
+/* INIT */
+loadMoods();
+loadEntries();
+</script>
+
+</body>
+</html>

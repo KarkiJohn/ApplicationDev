@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Common Navbar</title>
+
+<style>
+/* ===== NAVBAR STYLES ===== */
+.navbar {
+  background: white;
+  padding: 14px 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  font-family: "Segoe UI", sans-serif;
+}
+
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+}
+
+.nav-left h2 {
+  margin: 0;
+}
+
+.nav-left a {
+  text-decoration: none;
+  color: #555;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+
+.nav-left a.active {
+  background: #e0e7ff;
+  color: #2563eb;
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.logout {
+  border: 1px solid red;
+  background: transparent;
+  color: red;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<!-- COMMON NAVBAR -->
+<div class="navbar">
+  <div class="nav-left">
+    <h2>📘 Personal Journal</h2>
+
+    <a href="journal.html">Dashboard</a>
+    <a href="calendar.html">Calendar</a>
+    <a href="timeline.html">Timeline</a>
+    <a href="analytics.html">Analytics</a>
+  </div>
+
+  <div class="nav-right">
+    <span>Hello</span>
+    <button class="logout" onclick="logout()">Logout</button>
+  </div>
+</div>
+
+<script>
+/* ===== ACTIVE PAGE HIGHLIGHT ===== */
+(function () {
+  const currentPage = window.location.pathname.split("/").pop();
+
+  document.querySelectorAll(".nav-left a").forEach(link => {
+    if (link.getAttribute("href") === currentPage) {
+      link.classList.add("active");
+    }
+  });
+})();
+
+/* ===== LOGOUT ===== */
+function logout() {
+  fetch("/api/auth/logout", { method: "POST" })
+    .then(() => window.location.href = "login.html");
+}
+</script>
+
+</body>
+</html>
