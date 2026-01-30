@@ -1223,6 +1223,7 @@
                 Title = current.Title,
                 Content = current.Content,
                 PrimaryMoodId = currentMoodId,
+                UserId = 1, // Default user - replace with actual authenticated user ID
                 CreatedAt = DateTime.Now
             };
             Db.JournalEntries.Add(entryToSave);
